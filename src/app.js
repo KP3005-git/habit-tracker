@@ -1,4 +1,5 @@
-import { categories, changeLog, dateKey, habitProgress, isActiveHabit, overallProgress, stages, todayKey } from './habits.js';
+import { archiveCategory, CategoryError, categoryDetails, categoryPalette, saveCategory, selectableCategories } from './categories.js';
+import { changeLog, dateKey, habitProgress, isActiveHabit, overallProgress, stages, todayKey } from './habits.js';
 import { shiftMonth } from './month.js';
 import { renderMonth } from './month-view.js';
 import { seedState } from './seed.js';
@@ -66,14 +67,15 @@ function refreshSky() {
   timer = setTimeout(refreshSky, Math.ceil(Math.min(nextChange ?? midnight, midnight) - now));
 }
 
-function updateState(change, afterSave) {
+function updateState(change, afterSave, onError) {
   pending = pending.then(async () => {
     if (!store) return;
     try {
       state = await store.update(change);
       storageStatus.hidden = true;
       afterSave();
-    } catch {
+    } catch (error) {
+      if (onError?.(error)) return;
       storageStatus.textContent = 'Could not save the change. Please try again.';
       storageStatus.hidden = false;
     }
@@ -116,10 +118,11 @@ function updateLog(habit, action) {
 
 function goodRow(row, habit, today, burst) {
   const { current, done, stage, wilting } = habitProgress(habit, state.logs, today);
-  const category = categories[habit.category];
+  const category = categoryDetails(state, habit.category);
   const icon = stage.toLowerCase().replaceAll(' ', '-');
   row.dataset.category = habit.category;
-  fillRow(row, habit.name, `${category} · ${stage} · ${current}-day streak`, icon);
+  row.style.setProperty('--tree', category.color);
+  fillRow(row, habit.name, `${category.name} · ${stage} · ${current}-day streak`, icon);
   if (wilting) {
     const nudge = document.createElement('p');
     nudge.textContent = 'Today is a fresh start.';
@@ -236,18 +239,113 @@ const identityStatus = form.querySelector('#identity-status');
 let editingHabit = null;
 let setupVisit = 0;
 
-for (const [category, title] of Object.entries(categories)) {
+const retainedCategory = form.querySelector('#retained-category');
+const editCategory = form.querySelector('#edit-category');
+const categoryDialog = document.querySelector('#category-dialog');
+const categoryForm = document.querySelector('#category-form');
+const categoryName = categoryForm.elements.categoryName;
+const categoryTitle = categoryForm.querySelector('#category-title');
+const categoryStatus = categoryForm.querySelector('#category-status');
+const archiveCategoryButton = categoryForm.querySelector('#archive-category');
+const saveCategoryButton = categoryForm.querySelector('[type="submit"]');
+const cancelCategoryButton = categoryForm.querySelector('#cancel-category');
+let editingCategoryId = null;
+
+function pebble({ name, color }, group, value) {
   const label = document.createElement('label');
   label.className = 'setup-option';
-  label.dataset.category = category;
+  label.style.setProperty('--tree', color);
   const radio = document.createElement('input');
   radio.type = 'radio';
-  radio.name = 'category';
-  radio.value = category;
+  radio.name = group;
+  radio.value = value;
   radio.required = true;
-  label.append(radio, title);
-  categoryOptions.append(label);
+  const text = document.createElement('span');
+  text.textContent = name;
+  label.append(radio, text);
+  return label;
 }
+
+const newCategory = document.createElement('button');
+newCategory.type = 'button';
+newCategory.className = 'setup-option new-category';
+newCategory.textContent = 'New category';
+newCategory.addEventListener('click', () => openCategory());
+editCategory.addEventListener('click', () => openCategory(form.elements.category.value));
+
+categoryForm.querySelector('#category-colors').replaceChildren(...categoryPalette.map((color) =>
+  pebble(color, 'color', color.color)));
+
+function renderCategories(selected) {
+  const available = selectableCategories(state);
+  const keepsUnavailable = editingHabit?.type === 'good' &&
+    !available.some(({ id }) => id === editingHabit.category);
+  const options = available.map((category) => {
+    const label = pebble(category, 'category', category.id);
+    label.dataset.category = category.id;
+    label.classList.toggle('custom-pebble', Object.hasOwn(category, 'archivedOn'));
+    label.firstElementChild.required = !keepsUnavailable;
+    return label;
+  });
+  categoryOptions.replaceChildren(...options, newCategory);
+  form.elements.category.value = selected;
+}
+
+function openCategory(id = null) {
+  editingCategoryId = id;
+  const category = id ? categoryDetails(state, id) : null;
+  categoryTitle.textContent = id ? 'Edit category' : 'New category';
+  categoryName.value = category?.name ?? '';
+  categoryForm.elements.color.value = category?.color ?? categoryPalette[0].color;
+  archiveCategoryButton.hidden = !id;
+  categoryStatus.hidden = true;
+  categoryDialog.showModal();
+}
+
+cancelCategoryButton.addEventListener('click', () => categoryDialog.close());
+categoryDialog.addEventListener('cancel', (event) => {
+  if (saveCategoryButton.disabled) event.preventDefault();
+});
+
+async function commitCategory(change, selected) {
+  if (saveCategoryButton.disabled) return;
+  saveCategoryButton.disabled = true;
+  archiveCategoryButton.disabled = true;
+  cancelCategoryButton.disabled = true;
+  categoryStatus.hidden = true;
+  await updateState(change, () => {
+    categoryDialog.close();
+    renderCategories(selected);
+    refreshPreview();
+    const selectedPebble = [...categoryOptions.querySelectorAll('input')]
+      .find((radio) => radio.value === selected);
+    (selectedPebble ?? newCategory).focus({ preventScroll: true });
+    renderToday(dateElement.dateTime);
+    refreshMonth();
+  }, (error) => {
+    categoryStatus.textContent = error instanceof CategoryError
+      ? error.message : 'Could not save the category. Please try again.';
+    categoryStatus.hidden = false;
+    return true;
+  });
+  saveCategoryButton.disabled = false;
+  archiveCategoryButton.disabled = false;
+  cancelCategoryButton.disabled = false;
+}
+
+categoryForm.addEventListener('input', () => { categoryStatus.hidden = true; });
+categoryForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const id = editingCategoryId ?? crypto.randomUUID();
+  const editing = editingCategoryId !== null;
+  const draft = { name: categoryName.value, color: categoryForm.elements.color.value };
+  commitCategory((current) => saveCategory(current, draft, id, editing), id);
+});
+
+archiveCategoryButton.addEventListener('click', () => {
+  const id = editingCategoryId;
+  commitCategory((current) => archiveCategory(current, id, new Date()), '');
+});
 
 function showView(view) {
   for (const tab of tabs) {
@@ -262,18 +360,25 @@ function showView(view) {
 
 function refreshPreview() {
   const weed = form.elements.type.value === 'weed';
-  const category = weed ? '' : form.elements.category.value;
+  const selected = form.elements.category.value;
+  const category = weed ? '' : selected || editingHabit?.category || '';
+  const details = category ? categoryDetails(state, category) : null;
+  const custom = state.customCategories?.some((entry) => entry.id === selected && entry.archivedOn === null);
+  editCategory.hidden = !custom;
+  retainedCategory.hidden = !details || Boolean(selected);
+  retainedCategory.textContent = details ? `Current category: ${details.name}` : '';
   categoryPanel.hidden = weed;
   categoryFieldset.disabled = weed;
 
   preview.replaceChildren();
   preview.dataset.category = category;
+  preview.style.setProperty('--tree', details?.color ?? '');
   preview.classList.toggle('weed-row', weed);
   const stage = editingHabit && state
     ? habitProgress(editingHabit, state.logs, dateElement.dateTime).stage
     : 'Seed';
   fillRow(preview, habitName.value.trim() || 'Habit name',
-    weed ? 'Weed · Logged, not judged' : categories[category] ?? 'Choose a category',
+    weed ? 'Weed · Logged, not judged' : details?.name ?? 'Choose a category',
     weed ? 'weed' : stage.toLowerCase().replaceAll(' ', '-'));
   if (!weed) {
     const xp = document.createElement('span');
@@ -293,7 +398,7 @@ function openSetup(habit = null) {
   identityStatus.hidden = true;
   habitName.value = habit?.name ?? '';
   form.elements.type.value = habit?.type ?? 'good';
-  form.elements.category.value = habit?.category ?? '';
+  renderCategories(habit?.category ?? '');
   setupTitle.textContent = habit ? 'Edit habit' : 'New habit';
   archiveButton.hidden = !habit;
   refreshPreview();
@@ -343,7 +448,10 @@ form.addEventListener('submit', (event) => {
     habitName.reportValidity();
     return;
   }
-  const draft = { name, type: form.elements.type.value, category: form.elements.category.value };
+  const draft = {
+    name, type: form.elements.type.value,
+    category: form.elements.category.value || editingHabit?.category || null,
+  };
   const line = identity.value;
   const editingId = editingHabit?.id ?? null;
   const id = editingId ?? crypto.randomUUID();

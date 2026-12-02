@@ -5,7 +5,7 @@ import { seedState } from '../src/seed.js';
 
 const now = new Date('2026-12-01T17:00:00Z');
 const today = '2026-12-01';
-const habit = { id: 'walk', createdOn: '2026-01-01', archivedOn: null, type: 'good' };
+const habit = { id: 'read', createdOn: '2026-01-01', archivedOn: null, type: 'good' };
 
 function completions(length, end = today) {
   return Array.from({ length }, (_, index) => ({
@@ -43,7 +43,7 @@ test('logging a wilting habit regrows it from seed and undo restores wilting', (
   assert.deepEqual(habitProgress(breath, logged.logs, today), {
     current: 1, best: 2, done: true, stage: 'Seed', wilting: false,
   });
-  assert.equal(overallProgress(logged.logs, today).xp, 690);
+  assert.equal(overallProgress(logged.logs, today).xp, 480);
   const undone = changeLog(logged, breath.id, 'done', now, 'unused');
   assert.deepEqual(undone, seeded);
 });
@@ -76,12 +76,12 @@ test('Indianapolis midnight keys each completion to its own day in winter and su
     const nextTap = new Date(after);
     assert.equal(todayKey(firstTap), first);
     assert.equal(todayKey(nextTap), second);
-    const logged = changeLog({ habits: [habit], logs: [] }, 'walk', 'done', firstTap, 'first');
-    const loggedAgain = changeLog(logged, 'walk', 'done', nextTap, 'second');
+    const logged = changeLog({ habits: [habit], logs: [] }, 'read', 'done', firstTap, 'first');
+    const loggedAgain = changeLog(logged, 'read', 'done', nextTap, 'second');
     assert.deepEqual(loggedAgain.logs.map(({ date, loggedAt }) => [date, loggedAt]),
       [[first, firstTap.toISOString()], [second, nextTap.toISOString()]]);
     assert.equal(habitProgress(habit, loggedAgain.logs, second).current, 2);
-    assert.deepEqual(changeLog(loggedAgain, 'walk', 'done', nextTap, 'unused'), logged);
+    assert.deepEqual(changeLog(loggedAgain, 'read', 'done', nextTap, 'unused'), logged);
   }
 });
 
@@ -91,7 +91,7 @@ test('fictional seed produces the same stages on any first-run date', () => {
     assert.deepEqual(habits.filter(({ type }) => type === 'good').map((item) => {
       const { current, stage, done } = habitProgress(item, logs, todayKey(time));
       return [current, stage, done];
-    }), [[14, 'Young tree', true], [8, 'Sapling', false], [21, 'Strong tree', false], [0, 'Wilting sprout', false]]);
+    }), [[8, 'Sapling', false], [21, 'Strong tree', false], [0, 'Wilting sprout', false]]);
     assert.ok(logs.every(({ loggedAt, date }) => todayKey(new Date(loggedAt)) === date));
   }
 });

@@ -1,4 +1,5 @@
-import { categories, isActiveHabit, todayKey } from './habits.js';
+import { isActiveHabit, todayKey } from './habits.js';
+import { selectableCategories } from './categories.js';
 
 export function saveIdentity(state, line) {
   return { ...state, settings: { ...state.settings, identityLine: line.trim() } };
@@ -16,15 +17,17 @@ export function saveHabit(state, draft, now, id, editingId = null) {
   const { type } = draft;
   if (type !== 'good' && type !== 'weed') throw new Error('Choose a habit type.');
   const category = type === 'weed' ? null : draft.category;
-  if (type === 'good' && !Object.hasOwn(categories, category)) throw new Error('Choose a category.');
-
   const today = todayKey(now);
+  const habit = editingId === null ? null : editableHabit(state, editingId, today);
+  const keepsCategory = habit?.type === 'good' && habit.category === category;
+  if (type === 'good' && !keepsCategory && !selectableCategories(state).some(({ id }) => id === category)) {
+    throw new Error('Choose a category.');
+  }
   if (editingId === null) {
-    const habit = { id, name, type, category, schedule: 'daily', createdOn: today, archivedOn: null };
-    return { ...state, habits: [...state.habits, habit] };
+    const created = { id, name, type, category, schedule: 'daily', createdOn: today, archivedOn: null };
+    return { ...state, habits: [...state.habits, created] };
   }
 
-  const habit = editableHabit(state, editingId, today);
   const habits = state.habits.map((item) => item === habit ? { ...habit, name, type, category } : item);
   // Older completions inherit their category from the habit until it changes.
   const logs = habit.type === 'good' && habit.category !== category

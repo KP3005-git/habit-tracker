@@ -4,13 +4,6 @@ const day = 86_400_000;
 const xpPerDone = 15;
 const xpPerLevel = 300;
 export const stages = ['Seed', 'Sprout', 'Sapling', 'Young tree', 'Strong tree'];
-export const categories = {
-  fitness: 'Fitness',
-  health: 'Health',
-  learning: 'Learning',
-  mindfulness: 'Mindfulness',
-};
-
 const stageThresholds = [0, 2, 7, 14, 21];
 
 export const dateKey = (date) => new Date(date).toISOString().slice(0, 10);

@@ -106,6 +106,8 @@
             <fieldset>
               <legend>Category</legend>
               <div class="setup-options" id="category-options"></div>
+              <p id="retained-category" hidden></p>
+              <button class="setup-secondary" id="edit-category" type="button" hidden>Edit category</button>
             </fieldset>
           </div>
           <div class="glass setup-panel">
@@ -119,6 +121,23 @@
       <p id="storage-status" role="status" hidden></p>
     </main>
   </div>
+  <dialog class="glass setup-panel category-dialog" id="category-dialog" aria-labelledby="category-title">
+    <form id="category-form">
+      <h3 id="category-title">New category</h3>
+      <label for="category-name">Category name</label>
+      <input id="category-name" name="categoryName" type="text" maxlength="32" required autofocus>
+      <fieldset>
+        <legend>Color</legend>
+        <div class="setup-options" id="category-colors"></div>
+      </fieldset>
+      <p id="category-status" role="status" hidden></p>
+      <div class="category-actions">
+        <button class="setup-save" type="submit">Save category</button>
+        <button class="setup-secondary" type="button" id="cancel-category">Cancel</button>
+        <button class="setup-secondary" type="button" id="archive-category" hidden>Archive category</button>
+      </div>
+    </form>
+  </dialog>
   <svg class="garden-symbols" width="0" height="0" aria-hidden="true">
     <symbol id="garden-sprout" viewBox="0 0 20 20">
       <path d="M10 18c1-5 0-7-2-9m2 5c0-4 2-6 5-8" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/>

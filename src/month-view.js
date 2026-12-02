@@ -1,4 +1,4 @@
-import { gardenMarks, monthWeeks } from './month.js';
+import { monthLegend, monthWeeks } from './month.js';
 
 const title = document.querySelector('#month-title');
 const identity = document.querySelector('#month-identity');
@@ -8,23 +8,26 @@ const monthFormat = new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC', month: 'long', year: 'numeric',
 });
 
-function markIcon(mark, shape = mark === 'weed' ? 'stone' : 'sprout') {
+function markIcon({ id, color }, shape = id === 'weed' ? 'stone' : 'sprout') {
   const svg = document.querySelector('#garden-mark').content.firstElementChild.cloneNode(true);
-  svg.dataset.mark = mark;
+  svg.dataset.mark = id;
+  svg.style.color = color;
   svg.querySelector('use').setAttribute('href', `#garden-${shape}`);
   return svg;
-}
-
-for (const [mark, label] of Object.entries(gardenMarks)) {
-  const item = document.createElement('li');
-  item.append(markIcon(mark), label);
-  legend.append(item);
 }
 
 export function renderMonth(month, state, today) {
   title.textContent = monthFormat.format(new Date(`${month}-01T00:00:00Z`));
   identity.textContent = state.settings.identityLine;
-  const rows = monthWeeks(month, state, today).map((week) => {
+  const weeks = monthWeeks(month, state, today);
+  const categories = monthLegend(state, weeks);
+  const byId = new Map(categories.map((category) => [category.id, category]));
+  legend.replaceChildren(...categories.map((category) => {
+    const item = document.createElement('li');
+    item.append(markIcon(category), category.name);
+    return item;
+  }));
+  const rows = weeks.map((week) => {
     const row = document.createElement('tr');
     for (const day of week) {
       const cell = row.insertCell();
@@ -43,12 +46,13 @@ export function renderMonth(month, state, today) {
         marks.className = 'garden-marks';
         const goodCount = day.marks.filter((mark) => mark !== 'weed').length;
         for (const mark of day.marks) {
-          marks.append(mark === 'weed' ? markIcon(mark) :
-            markIcon(mark, goodCount === 1 ? 'seed' : 'sprout'));
+          const category = byId.get(mark);
+          const singleBuiltIn = goodCount === 1 && ['health', 'learning', 'mindfulness'].includes(mark);
+          marks.append(markIcon(category, singleBuiltIn ? 'seed' : undefined));
         }
         const description = document.createElement('span');
         description.className = 'garden-description';
-        description.textContent = day.marks.map((mark) => gardenMarks[mark]).join(', ');
+        description.textContent = day.marks.map((mark) => byId.get(mark).name).join(', ');
         tile.append(marks, description);
       }
       cell.append(tile);

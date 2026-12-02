@@ -220,12 +220,8 @@ h2 { color: var(--sky-ink); font-size: 22px; line-height: 1.05; letter-spacing: 
 }
 .habit-row:first-child { min-height: 56px; }
 .habit-row:nth-child(2n) { border-radius: 26px 31px 30px 27px / 27px 22px 28px 23px; }
-[data-category='fitness'] { --tree: #e85d4c; }
-[data-category='health'] { --tree: #2b8f9a; }
-[data-category='learning'] { --tree: #7b5ea7; }
-[data-category='mindfulness'] { --tree: #c9848a; }
 .growth-icon { color: var(--tree); width: 100%; height: 49px; filter: drop-shadow(0 2px 2px #51382030); }
-[data-category='fitness'] .growth-icon, [data-category='learning'] .growth-icon { height: 54px; }
+[data-category='learning'] .growth-icon { height: 54px; }
 .habit-copy { padding-block: 3px; }
 .habit-copy h3 { font-size: clamp(17px, 5.15vw, 21px); line-height: 1.03; letter-spacing: -.02em; }
 .habit-copy p { margin-top: 2px; color: var(--muted); font-size: clamp(10px, 3.1vw, 12px); line-height: 1.12; letter-spacing: -.018em; }
@@ -490,7 +486,7 @@ h2 { color: var(--sky-ink); font-size: 22px; line-height: 1.05; letter-spacing: 
   align-items: center;
   justify-content: flex-start;
   aspect-ratio: 1 / 1.08;
-  padding: 3px 1px 0;
+  padding: 3px 1px 3px;
   border-radius: 32%;
   color: var(--ink);
   font: 700 clamp(16px, 5.4vw, 23px) / 1.1 var(--serif);
@@ -501,6 +497,7 @@ h2 { color: var(--sky-ink); font-size: 22px; line-height: 1.05; letter-spacing: 
 }
 .garden-marks {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   align-items: center;
   width: 100%;
@@ -515,11 +512,7 @@ h2 { color: var(--sky-ink); font-size: 22px; line-height: 1.05; letter-spacing: 
   white-space: nowrap;
 }
 .garden-mark { width: 15px; min-width: 0; height: 15px; }
-.garden-mark[data-mark='fitness'] { color: #e85d4c; }
-.garden-mark[data-mark='health'] { color: #2b8f9a; }
-.garden-mark[data-mark='learning'] { color: #7b5ea7; }
-.garden-mark[data-mark='mindfulness'] { color: #c9848a; }
-.garden-mark[data-mark='weed'] { color: #a89880; width: 12px; height: 12px; }
+.garden-mark[data-mark='weed'] { width: 12px; height: 12px; }
 .garden-legend {
   display: flex;
   flex-wrap: wrap;
@@ -531,3 +524,35 @@ h2 { color: var(--sky-ink); font-size: 22px; line-height: 1.05; letter-spacing: 
   font: 700 12px / 1.2 var(--serif);
 }
 .garden-legend li { display: flex; align-items: center; gap: 3px; }
+
+.setup-option span, .garden-legend li, .habit-copy { overflow-wrap: anywhere; }
+.setup-option span { min-width: 0; }
+.custom-pebble:has(:checked), #category-colors .setup-option:has(:checked) { color: #fff; }
+.new-category { --tree: var(--leaf); }
+.new-category::before {
+  content: '+';
+  height: auto;
+  background: none;
+  mask: none;
+  color: #24662e;
+  font-size: 21px;
+  text-align: center;
+}
+#edit-category, #retained-category { margin-top: 6px; }
+#retained-category, #category-status { font-size: 13px; }
+.category-dialog {
+  width: min(340px, calc(100% - 32px));
+  margin: auto;
+  padding: 16px;
+  color: var(--ink);
+  background: linear-gradient(150deg, #f5fbffed, #d9eaf4ed);
+}
+[data-theme='night'] .category-dialog {
+  background: linear-gradient(150deg, #e8f1faed, #b5c8dded);
+}
+.category-dialog::backdrop { background: #19243e66; }
+#category-form { display: grid; gap: 10px; }
+#category-form label[for] { font-weight: 650; margin-bottom: -9px; }
+#category-colors .setup-option::before { mask: none; border-radius: 50%; }
+.category-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.category-actions .setup-save { padding-inline: 12px; font-size: 17px; }

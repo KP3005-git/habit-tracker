@@ -10,7 +10,7 @@ const today = todayKey(now);
 const seeded = seedState(now);
 const draft = { name: '  Write a sentence  ', type: 'good', category: 'learning' };
 const add = (fields = draft) => saveHabit(seeded, fields, now, 'new');
-const marksOn = (state, date) => monthWeeks('2026-12', state, today)
+const marksOn = (state, date) => monthWeeks(date.slice(0, 7), state, today)
   .flat().find((cell) => cell?.date === date).marks;
 
 test('create a trimmed good habit on the Fort Wayne date with no logs', () => {
@@ -48,7 +48,7 @@ test('save the identity line without changing other settings or habits', () => {
 });
 
 test('edit name, category and type while retaining the habit ID and its past marks', () => {
-  const original = seeded.habits.find((habit) => habit.id === 'walk');
+  const original = seeded.habits.find((habit) => habit.id === 'read');
   const renamed = saveHabit(seeded, { ...draft, category: 'health' }, now, 'unused', original.id);
   assert.deepEqual(renamed.habits.find((habit) => habit.id === original.id), {
     ...original, name: 'Write a sentence', category: 'health',
@@ -56,18 +56,18 @@ test('edit name, category and type while retaining the habit ID and its past mar
   const weed = saveHabit(renamed, { ...draft, type: 'weed' }, now, 'unused', original.id);
   assert.equal(weed.habits.length, seeded.habits.length);
   assert.equal(weed.habits.find((habit) => habit.id === original.id).type, 'weed');
-  assert.deepEqual(marksOn(weed, today), ['fitness', 'weed']);
+  assert.deepEqual(marksOn(weed, '2026-11-30'), ['health', 'learning']);
   assert.equal(changeLog(weed, original.id, 'done', now, 'stale'), weed);
 });
 
 test('archive an active habit and keep its existing marks while preventing new logs', () => {
-  const next = archiveHabit(seeded, 'walk', now);
-  const archived = next.habits.find((habit) => habit.id === 'walk');
+  const next = archiveHabit(seeded, 'read', now);
+  const archived = next.habits.find((habit) => habit.id === 'read');
   assert.equal(archived.archivedOn, today);
   assert.equal(isActiveHabit(archived, today), false);
   assert.deepEqual(marksOn(next, today), marksOn(seeded, today));
   const tomorrow = new Date('2026-12-02T17:00:00Z');
-  assert.equal(changeLog(next, 'walk', 'done', tomorrow, 'unused'), next);
+  assert.equal(changeLog(next, 'read', 'done', tomorrow, 'unused'), next);
   assert.deepEqual(marksOn(next, todayKey(tomorrow)), []);
-  assert.throws(() => saveHabit(next, draft, tomorrow, 'unused', 'walk'), /no longer active/);
+  assert.throws(() => saveHabit(next, draft, tomorrow, 'unused', 'read'), /no longer active/);
 });

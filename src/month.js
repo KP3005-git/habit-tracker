@@ -1,9 +1,18 @@
-import { categories, dateKey, shiftDate } from './habits.js';
+import { dateKey, shiftDate } from './habits.js';
 
-export const gardenMarks = {
-  ...categories,
-  weed: 'Weeds',
-};
+import { categoryDetails, selectableCategories } from './categories.js';
+
+function legendIds(state) {
+  return [...selectableCategories(state).map(({ id }) => id), 'weed'];
+}
+
+export function monthLegend(state, weeks) {
+  const ids = new Set(legendIds(state));
+  for (const day of weeks.flat()) {
+    for (const mark of day?.marks ?? []) ids.add(mark);
+  }
+  return [...ids].map((id) => categoryDetails(state, id));
+}
 
 export function shiftMonth(month, offset) {
   const start = new Date(`${month}-01T00:00:00Z`);
@@ -11,7 +20,9 @@ export function shiftMonth(month, offset) {
   return dateKey(start).slice(0, 7);
 }
 
-export function monthWeeks(month, { habits, logs }, today) {
+export function monthWeeks(month, state, today) {
+  const { habits, logs } = state;
+  const known = legendIds(state);
   const start = `${month}-01`;
   const end = `${shiftMonth(month, 1)}-01`;
   const habitsById = new Map(habits.map((habit) => [habit.id, habit]));
@@ -20,7 +31,7 @@ export function monthWeeks(month, { habits, logs }, today) {
     if (log.date < start || log.date >= end) continue;
     const habit = habitsById.get(log.habitId);
     if (!habit || (habit.archivedOn && log.date > habit.archivedOn)) continue;
-    const mark = log.kind === 'noted' ? 'weed' : log.category ?? habit.category;
+    const mark = log.kind === 'noted' ? 'weed' : log.category ?? habit.category ?? 'other';
     if (!marksByDate.has(log.date)) marksByDate.set(log.date, new Set());
     marksByDate.get(log.date).add(mark);
   }
@@ -32,7 +43,8 @@ export function monthWeeks(month, { habits, logs }, today) {
       date,
       number: Number(date.slice(-2)),
       isToday: date === today,
-      marks: Object.keys(gardenMarks).filter((mark) => logged?.has(mark)),
+      marks: logged ? [...known.filter((mark) => logged.has(mark)),
+        ...[...logged].filter((mark) => !known.includes(mark))] : [],
     });
   }
   while (cells.length % 7) cells.push(null);
