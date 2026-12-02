@@ -1,4 +1,6 @@
 import { changeLog, dateKey, habitProgress, overallProgress, stages, todayKey } from './habits.js';
+import { shiftMonth } from './month.js';
+import { renderMonth } from './month-view.js';
 import { seedState } from './seed.js';
 import { openStore } from './storage.js';
 import { localDate, localTime, localZone } from './sun.js';
@@ -18,6 +20,8 @@ const list = document.querySelector('#habit-list');
 const weeds = document.querySelector('#weed-list');
 const levelRing = document.querySelector('.level');
 const storageStatus = document.querySelector('#storage-status');
+const monthView = document.querySelector('#month');
+let visibleMonth;
 let renderedDate;
 let timer;
 let store;
@@ -49,9 +53,14 @@ function refreshSky() {
   modeButton.title = label;
 
   const today = localDate(now);
+  const previousDate = dateElement.dateTime;
   dateElement.textContent = dateFormat.format(now);
   dateElement.dateTime = dateKey(today);
+  if (!visibleMonth || visibleMonth === previousDate.slice(0, 7)) {
+    visibleMonth = dateElement.dateTime.slice(0, 7);
+  }
   if (state && renderedDate !== dateElement.dateTime) renderToday(dateElement.dateTime);
+  if (previousDate !== dateElement.dateTime) refreshMonth();
   const midnight = localTime(today, 24);
   timer = setTimeout(refreshSky, Math.ceil(Math.min(nextChange ?? midnight, midnight) - now));
 }
@@ -98,6 +107,7 @@ function updateLog(habit, action) {
       const today = todayKey(new Date());
       const burst = state.logs.some((log) => log.id === id && log.kind === 'done' && log.date === today);
       renderToday(today, burst ? habit.id : null);
+      refreshMonth();
     },
   );
 }
@@ -195,6 +205,18 @@ try {
   storageStatus.hidden = false;
 }
 
+function refreshMonth() {
+  if (state && !monthView.hidden) renderMonth(visibleMonth, state, dateElement.dateTime);
+}
+
+for (const button of monthView.querySelectorAll('[data-month-step]')) {
+  button.addEventListener('click', () => {
+    if (!visibleMonth) return;
+    visibleMonth = shiftMonth(visibleMonth, Number(button.dataset.monthStep));
+    refreshMonth();
+  });
+}
+
 const tabs = document.querySelectorAll('.navigation button');
 for (const tab of tabs) {
   tab.addEventListener('click', () => {
@@ -203,6 +225,7 @@ for (const tab of tabs) {
       item.removeAttribute('aria-current');
     }
     tab.setAttribute('aria-current', 'page');
+    refreshMonth();
   });
 }
 
