@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 844" preserveAspectRatio="xMidYMin slice">
+  <defs>
+    <linearGradient id="cloud" x2=".22" y2="1"><stop stop-color="#fff"/><stop offset=".42" stop-color="#f4faff" stop-opacity=".95"/><stop offset="1" stop-color="#e4f8ff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="twilight" x2=".2" y2="1"><stop stop-color="#54628a"/><stop offset=".45" stop-color="#3a4668"/><stop offset="1" stop-color="#2a3558" stop-opacity="0"/></linearGradient>
+    <radialGradient id="moon" cx=".34" cy=".26"><stop stop-color="#fff6d9"/><stop offset=".72" stop-color="#f3e6c4"/><stop offset="1" stop-color="#dfbe94"/></radialGradient>
+    <radialGradient id="halo"><stop stop-color="#fff4be" stop-opacity=".35"/><stop offset="1" stop-color="#fff4be" stop-opacity="0"/></radialGradient>
+    <filter id="soft" x="-.2" y="-.4" width="1.4" height="1.8"><feGaussianBlur stdDeviation="2.4"/></filter>
+    <filter id="quiet" x="-.2" y="-.4" width="1.4" height="1.8"><feGaussianBlur stdDeviation="1.35"/></filter>
+    <clipPath id="frame"><rect width="390" height="844"/></clipPath>
+    <path id="bank" d="M0 37c5-6 13-8 19-7 3-10 13-16 24-13 5-8 16-15 27-12 9 1 16 6 22 13 9-3 17 0 23 9 9-2 16 1 22 10 11-1 22 1 28 10H0Z"/>
+    <path id="wisps" d="M0 34c10-7 19-10 26-12 4-7 13-10 22-8 5-6 16-9 24-6 7 2 12 5 15 10 13-3 24 4 29 10 13-2 23 2 30 6Z"/>
+  </defs>
+  <view id="day" viewBox="0 0 390 844"/>
+  <view id="night" viewBox="390 0 390 844"/>
+  <g clip-path="url(#frame)">
+  <g fill="url(#cloud)" filter="url(#soft)">
+    <use href="#bank" transform="translate(64 -4) scale(.93 1.16)"/>
+    <use href="#wisps" transform="translate(202 1) scale(.8 1.12)"/>
+    <use href="#bank" transform="translate(8 54) scale(1.18 .82)"/>
+    <use href="#bank" transform="translate(220 37) scale(1.26 .91)"/>
+    <use href="#wisps" transform="translate(-22 103) scale(1.59 1.06)"/>
+    <use href="#bank" transform="translate(195 119) scale(1.5 .82)"/>
+    <use href="#bank" transform="translate(11 173) scale(1.63 1.17)"/>
+    <use href="#wisps" transform="translate(201 212) scale(1.55 1.2)"/>
+    <use href="#bank" transform="translate(194 252) scale(1.26 .88)"/>
+    <use href="#bank" transform="translate(-36 304) scale(1.52 1.13)"/>
+    <use href="#wisps" transform="translate(177 353) scale(1.56 1.41)"/>
+    <use href="#bank" transform="translate(-26 414) scale(1.45 1)"/>
+    <use href="#bank" transform="translate(156 449) scale(1.61 1.18)"/>
+    <use href="#wisps" transform="translate(-22 487) scale(1.52 1.23)"/>
+    <use href="#bank" transform="translate(216 532) scale(1.23 .98)"/>
+    <use href="#bank" transform="translate(-13 567) scale(1.65 1.11)"/>
+    <use href="#wisps" transform="translate(183 600) scale(1.5 1.2)"/>
+    <use href="#bank" transform="translate(228 679) scale(1.18 .9)" opacity=".6"/>
+    <use href="#wisps" transform="translate(-21 733) scale(1.64 1.2)" opacity=".72"/>
+    <use href="#bank" transform="translate(111 797) scale(1.45 1.2)" opacity=".7"/>
+  </g>
+  </g>
+  <g transform="translate(390)" clip-path="url(#frame)">
+    <g fill="#f7f3e8" opacity=".87">
+      <circle cx="13" cy="12" r="1"/><circle cx="51" cy="8" r=".9"/><circle cx="77" cy="18" r="1"/><circle cx="104" cy="9" r="1"/>
+      <circle cx="159" cy="13" r=".8"/><circle cx="184" cy="16" r=".9"/><circle cx="219" cy="8" r="1"/><circle cx="234" cy="21" r=".8"/>
+      <circle cx="289" cy="11" r="1"/><circle cx="307" cy="24" r=".8"/><circle cx="337" cy="9" r="1"/><circle cx="372" cy="24" r="1"/>
+      <circle cx="194" cy="34" r="1"/><circle cx="215" cy="48" r=".9"/><circle cx="246" cy="29" r="1"/><circle cx="280" cy="31" r=".85"/>
+      <circle cx="103" cy="73" r="1.2"/><circle cx="125" cy="66" r=".8"/><circle cx="159" cy="77" r="1"/><circle cx="187" cy="63" r=".85"/>
+      <circle cx="226" cy="73" r="1"/><circle cx="309" cy="73" r="1"/><circle cx="374" cy="63" r=".9"/><circle cx="28" cy="121" r=".85"/>
+      <circle cx="174" cy="130" r=".8"/><circle cx="340" cy="128" r="1"/><circle cx="361" cy="147" r=".7"/>
+      <circle cx="17" cy="683" r="1"/><circle cx="97" cy="752" r="1"/><circle cx="233" cy="727" r=".8"/><circle cx="324" cy="697" r=".8"/>
+      <circle cx="254" cy="771" r="1"/><circle cx="62" cy="808" r=".8"/><circle cx="350" cy="809" r=".9"/>
+    </g>
+    <circle cx="262" cy="19" r="29" fill="url(#halo)"/>
+    <circle cx="262" cy="19" r="12.5" fill="url(#moon)"/>
+    <g fill="#c39e76" opacity=".31"><ellipse cx="266" cy="14" rx="4" ry="2"/><ellipse cx="257" cy="20" rx="3.5" ry="2.5"/><ellipse cx="265" cy="25" rx="3" ry="1.8"/></g>
+    <g fill="url(#twilight)" filter="url(#quiet)">
+      <use href="#bank" transform="translate(88 0) scale(.72 .87)"/>
+      <use href="#wisps" transform="translate(258 21) scale(.88 .94)"/>
+      <use href="#bank" transform="translate(201 49) scale(.85 .91)"/>
+      <use href="#bank" transform="translate(-34 62) scale(.9 .81)"/>
+      <use href="#wisps" transform="translate(-38 103) scale(1.42 .86)"/>
+      <use href="#bank" transform="translate(212 123) scale(1.29 .91)"/>
+      <use href="#bank" transform="translate(2 175) scale(1.62 1.21)"/>
+      <use href="#wisps" transform="translate(201 213) scale(1.55 1.24)"/>
+      <use href="#bank" transform="translate(192 263) scale(1.42 .96)"/>
+      <use href="#bank" transform="translate(-31 298) scale(1.52 1.13)"/>
+      <use href="#wisps" transform="translate(163 352) scale(1.56 1.41)"/>
+      <use href="#bank" transform="translate(-26 414) scale(1.45 1)"/>
+      <use href="#bank" transform="translate(156 449) scale(1.61 1.18)"/>
+      <use href="#wisps" transform="translate(-22 487) scale(1.52 1.23)"/>
+      <use href="#bank" transform="translate(216 532) scale(1.23 .98)"/>
+      <use href="#bank" transform="translate(-13 567) scale(1.65 1.11)"/>
+      <use href="#wisps" transform="translate(183 600) scale(1.5 1.2)"/>
+      <use href="#bank" transform="translate(207 679) scale(1.34 .9)" opacity=".76"/>
+      <use href="#wisps" transform="translate(-21 733) scale(1.64 1.2)" opacity=".68"/>
+      <use href="#bank" transform="translate(111 797) scale(1.45 1.2)" opacity=".53"/>
+    </g>
+  </g>
+</svg>
