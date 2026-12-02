@@ -56,9 +56,28 @@
         </section>
         <p id="storage-status" role="status" hidden></p>
       </div>
-      <section class="glass placeholder" id="month" hidden>
-        <h2>Month</h2>
-        <p>Coming in a later phase.</p>
+      <section id="month" aria-labelledby="month-title" hidden>
+        <div class="month-heading">
+          <button type="button" class="glass month-step" data-month-step="-1" aria-label="Previous month">‹</button>
+          <h2 id="month-title" aria-live="polite"></h2>
+          <button type="button" class="glass month-step" data-month-step="1" aria-label="Next month">›</button>
+        </div>
+        <p id="month-identity"></p>
+        <table class="month-grid" aria-labelledby="month-title">
+          <thead>
+            <tr>
+              <th scope="col" aria-label="Sunday">S</th>
+              <th scope="col" aria-label="Monday">M</th>
+              <th scope="col" aria-label="Tuesday">T</th>
+              <th scope="col" aria-label="Wednesday">W</th>
+              <th scope="col" aria-label="Thursday">T</th>
+              <th scope="col" aria-label="Friday">F</th>
+              <th scope="col" aria-label="Saturday">S</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <ul class="garden-legend" aria-label="Garden legend"></ul>
       </section>
       <section class="glass placeholder" id="new" hidden>
         <h2>New</h2>
@@ -66,6 +85,24 @@
       </section>
     </main>
   </div>
+  <svg class="garden-symbols" width="0" height="0" aria-hidden="true">
+    <symbol id="garden-sprout" viewBox="0 0 20 20">
+      <path d="M10 18c1-5 0-7-2-9m2 5c0-4 2-6 5-8" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/>
+      <path d="M10 12C3 13 0 8 1 5c4-2 9 1 9 7Zm1-2c0-6 4-9 8-8 2 4-2 9-8 8Z" fill="currentColor"/>
+      <path d="M3 6c2 0 4 1 5 3m5-2c1-2 3-3 5-4" fill="none" stroke="#fff" stroke-opacity=".45" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="garden-seed" viewBox="0 0 20 20">
+      <path d="M5 16C1 10 9 4 15 3c4 6-3 17-10 13Z" fill="currentColor"/>
+      <path d="M6 12c1-3 3-5 7-7" fill="none" stroke="#fff" stroke-opacity=".5" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="garden-stone" viewBox="0 0 20 20">
+      <path d="M4 15c-2-4 5-10 10-9 6 2 0 11-6 11-2 0-3-1-4-2Z" fill="currentColor"/>
+      <path d="M6 13c1-2 4-5 7-5" fill="none" stroke="#fff" stroke-opacity=".45" stroke-linecap="round"/>
+    </symbol>
+  </svg>
+  <template id="garden-mark">
+    <svg class="garden-mark" viewBox="0 0 20 20" aria-hidden="true"><use></use></svg>
+  </template>
   <template id="row-content">
     <svg class="growth-icon" viewBox="0 0 92 64" aria-hidden="true"><use></use></svg>
     <div class="habit-copy">

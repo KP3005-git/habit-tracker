@@ -321,3 +321,85 @@ h2 { color: var(--sky-ink); font-size: 22px; line-height: 1.05; letter-spacing: 
   .level { width: 56px; font-size: 14px; }
   .streak { font-size: 13px; }
 }
+
+#month { color: var(--sky-ink); }
+.month-heading {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  text-align: center;
+  margin-top: 16px;
+}
+#month-title {
+  font-size: clamp(24px, 9vw, 46px);
+  letter-spacing: -.035em;
+  line-height: 1.05;
+}
+.month-step {
+  width: 44px;
+  height: 44px;
+  border-radius: 16px;
+  color: var(--ink);
+  font: 700 30px / 1 var(--serif);
+}
+#month-identity {
+  margin: 4px 4px 11px;
+  text-align: center;
+  font: 600 16px / 1.25 var(--serif);
+}
+.month-grid {
+  width: calc(100% + 10px);
+  margin-inline: -5px;
+  table-layout: fixed;
+  border-spacing: 5px;
+}
+.month-grid th { font: 700 20px / 1.2 var(--serif); }
+.month-grid td { padding: 0; }
+.garden-day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  aspect-ratio: 1 / 1.08;
+  padding: 3px 1px 0;
+  border-radius: 32%;
+  color: var(--ink);
+  font: 700 clamp(16px, 5.4vw, 23px) / 1.1 var(--serif);
+}
+.garden-day[aria-current='date'] {
+  outline: 2px solid var(--leaf);
+  outline-offset: -2px;
+}
+.garden-marks {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  margin-top: 2px;
+}
+.garden-symbols, .garden-description { position: absolute; }
+.garden-description {
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.garden-mark { width: 15px; min-width: 0; height: 15px; }
+.garden-mark[data-mark='fitness'] { color: #e85d4c; }
+.garden-mark[data-mark='health'] { color: #2b8f9a; }
+.garden-mark[data-mark='learning'] { color: #7b5ea7; }
+.garden-mark[data-mark='mindfulness'] { color: #c9848a; }
+.garden-mark[data-mark='weed'] { color: #a89880; width: 12px; height: 12px; }
+.garden-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 10px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  font: 700 12px / 1.2 var(--serif);
+}
+.garden-legend li { display: flex; align-items: center; gap: 3px; }

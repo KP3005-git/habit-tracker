@@ -48,6 +48,11 @@ with sync_playwright() as playwright:
             page.on("console", lambda message: errors.append(message.text) if message.type == "error" else None)
             page.on("response", lambda response: errors.append(response.url) if response.status >= 400 else None)
             root = page.locator("html")
+            month_tab = page.get_by_role("button", name="Month", exact=True)
+            today_tab = page.get_by_role("button", name="Today", exact=True)
+            month_title = page.locator("#month-title")
+            first_day = page.locator('[data-date="2026-12-01"]')
+            legend = page.locator(".garden-legend")
             theme_button = page.get_by_role("button", name="Theme:", exact=False)
             # Fort Wayne local noon Dec 1 and 9 PM Dec 1, respectively.
             day_time = datetime(2026, 12, 1, 17, tzinfo=timezone.utc)
@@ -71,6 +76,29 @@ with sync_playwright() as playwright:
                     args.screenshots.mkdir(parents=True, exist_ok=True)
                     page.screenshot(path=args.screenshots / f"daily-phase2-{theme}-390.png", full_page=True)
 
+                month_tab.click()
+                expect(month_tab).to_have_attribute("aria-current", "page")
+                expect(month_title).to_have_text("December 2026")
+                expect(first_day).to_have_attribute("aria-current", "date")
+                expect(first_day.locator('[data-mark="fitness"]')).to_be_visible()
+                expect(first_day.locator('[data-mark="weed"]')).to_be_visible()
+                expect(legend.get_by_text("Weeds")).to_be_visible()
+                assert_layout(page)
+                if args.screenshots and mount == "/habit-tracker/":
+                    page.screenshot(path=args.screenshots / f"month-{theme}-390.png", full_page=True)
+
+                page.get_by_role("button", name="Previous month").click()
+                expect(month_title).to_have_text("November 2026")
+                expect(page.locator('#month [aria-current="date"]')).to_have_count(0)
+                expect(page.locator('[data-date="2026-11-29"] [data-mark]')).to_have_count(5)
+                assert_layout(page)
+                if args.screenshots and mount == "/habit-tracker/" and theme == "day":
+                    page.screenshot(path=args.screenshots / "month-previous-day-390.png", full_page=True)
+                page.get_by_role("button", name="Next month").click()
+                expect(month_title).to_have_text("December 2026")
+                expect(first_day).to_have_attribute("aria-current", "date")
+                today_tab.click()
+
             for theme in ("day", "night"):
                 # Use the opposite daylight condition to prove the manual override takes precedence.
                 date = night_time if theme == "day" else day_time
@@ -83,16 +111,18 @@ with sync_playwright() as playwright:
                 expect(root).to_have_attribute("data-theme", theme)
                 assert_layout(page)
 
-            for tab in ("Month", "New"):
-                page.get_by_role("button", name=tab, exact=True).click()
-                expect(page.get_by_role("heading", name=tab, exact=True)).to_be_visible()
-                assert_layout(page)
-            page.get_by_role("button", name="Today", exact=True).click()
+            page.get_by_role("button", name="New", exact=True).click()
+            expect(page.get_by_role("heading", name="New", exact=True)).to_be_visible()
+            assert_layout(page)
+            today_tab.click()
             check = page.get_by_role("button", name="Complete Morning walk")
             expect(check).to_have_attribute("aria-pressed", "true")
             check.click()
             expect(check).to_have_attribute("aria-pressed", "false")
             expect(page.get_by_text("660 XP")).to_be_visible()
+            month_tab.click()
+            expect(first_day.locator('[data-mark="fitness"]')).to_have_count(0)
+            today_tab.click()
             page.reload(wait_until="networkidle")
             expect(check).to_have_attribute("aria-pressed", "false")
             expect(page.get_by_text("660 XP")).to_be_visible()
@@ -106,6 +136,9 @@ with sync_playwright() as playwright:
             if args.screenshots and mount == "/habit-tracker/":
                 page.screenshot(path=args.screenshots / "daily-phase2-night-logged-390.png", full_page=True)
 
+            month_tab.click()
+            expect(first_day.locator('[data-mark="mindfulness"]')).to_be_visible()
+            today_tab.click()
             page.get_by_role("button", name="Note Late-night scroll", exact=True).click()
             expect(page.get_by_text("Noted · 2 times")).to_be_visible()
             page.reload(wait_until="networkidle")
@@ -145,6 +178,8 @@ with sync_playwright() as playwright:
             expect(page.get_by_text("Noted · 2 times")).to_be_visible()
             page.reload()
             expect(page.get_by_text("Noted · 2 times")).to_be_visible()
+            page.get_by_role("button", name="Month", exact=True).click()
+            expect(page.locator('.garden-day[aria-current="date"] [data-mark="weed"]')).to_be_visible()
             assert_layout(page)
 
         print(f"{mount} passed at 390px in auto day/night and both overrides, with offline reload and installability.")
