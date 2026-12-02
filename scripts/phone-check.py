@@ -56,13 +56,20 @@ with sync_playwright() as playwright:
                 page.clock.set_fixed_time(date)
                 page.goto(base + mount, wait_until="networkidle")
                 expect(page.get_by_text("Late-night scroll")).to_be_visible()
+                expect(page.get_by_text("Fitness · Young tree · 14-day streak")).to_be_visible()
+                expect(page.get_by_text("Health · Sapling · 8-day streak")).to_be_visible()
+                expect(page.get_by_text("Learning · Strong tree · 21-day streak")).to_be_visible()
+                expect(page.get_by_text("Mindfulness · Wilting sprout · 0-day streak")).to_be_visible()
+                expect(page.get_by_text("675 XP")).to_be_visible()
+                expect(page.get_by_text("Level 3")).to_be_visible()
+                expect(page.locator(".streak strong")).to_have_text("22-daystreak")
                 expect(page.locator("time")).to_have_text("Tue, Dec 1")
                 expect(root).to_have_attribute("data-theme", theme)
                 expect(root).to_have_attribute("data-theme-mode", "auto")
                 assert_layout(page)
                 if args.screenshots and mount == "/habit-tracker/":
                     args.screenshots.mkdir(parents=True, exist_ok=True)
-                    page.screenshot(path=args.screenshots / f"daily-{theme}-390.png", full_page=True)
+                    page.screenshot(path=args.screenshots / f"daily-phase2-{theme}-390.png", full_page=True)
 
             for theme in ("day", "night"):
                 # Use the opposite daylight condition to prove the manual override takes precedence.
@@ -75,8 +82,6 @@ with sync_playwright() as playwright:
                 expect(root).to_have_attribute("data-theme-mode", theme)
                 expect(root).to_have_attribute("data-theme", theme)
                 assert_layout(page)
-                if args.screenshots and mount == "/habit-tracker/":
-                    page.screenshot(path=args.screenshots / f"daily-forced-{theme}-390.png", full_page=True)
 
             for tab in ("Month", "New"):
                 page.get_by_role("button", name=tab, exact=True).click()
@@ -87,6 +92,37 @@ with sync_playwright() as playwright:
             expect(check).to_have_attribute("aria-pressed", "true")
             check.click()
             expect(check).to_have_attribute("aria-pressed", "false")
+            expect(page.get_by_text("660 XP")).to_be_visible()
+            page.reload(wait_until="networkidle")
+            expect(check).to_have_attribute("aria-pressed", "false")
+            expect(page.get_by_text("660 XP")).to_be_visible()
+
+            breath = page.get_by_role("button", name="Complete Five-min breath")
+            breath.click()
+            expect(breath).to_have_attribute("aria-pressed", "true")
+            expect(page.get_by_text("Mindfulness · Seed · 1-day streak")).to_be_visible()
+            expect(page.locator(".show-xp .xp-burst")).to_be_visible()
+            assert_layout(page)
+            if args.screenshots and mount == "/habit-tracker/":
+                page.screenshot(path=args.screenshots / "daily-phase2-night-logged-390.png", full_page=True)
+
+            page.get_by_role("button", name="Note Late-night scroll", exact=True).click()
+            expect(page.get_by_text("Noted · 2 times")).to_be_visible()
+            page.reload(wait_until="networkidle")
+            expect(breath).to_have_attribute("aria-pressed", "true")
+            expect(page.get_by_text("675 XP")).to_be_visible()
+            expect(page.get_by_text("Noted · 2 times")).to_be_visible()
+            assert_layout(page)
+            if args.screenshots and mount == "/habit-tracker/":
+                page.screenshot(path=args.screenshots / "daily-phase2-night-weed-390.png", full_page=True)
+
+            page.get_by_role("button", name="Undo last Late-night scroll note").click()
+            expect(page.get_by_text("Noted · 1 time", exact=True)).to_be_visible()
+            page.clock.set_fixed_time(datetime(2026, 12, 2, 5, tzinfo=timezone.utc))
+            page.reload(wait_until="networkidle")
+            expect(page.locator("time")).to_have_text("Wed, Dec 2")
+            expect(breath).to_have_attribute("aria-pressed", "false")
+            expect(page.get_by_text("Noted · 0 times")).to_be_visible()
             assert not errors, errors
 
         # A separate phone session lets the production worker install and control the page.
@@ -104,6 +140,24 @@ with sync_playwright() as playwright:
             response = page.reload()
             assert response and response.from_service_worker
             expect(page.get_by_text("Late-night scroll")).to_be_visible()
+            note = page.get_by_role("button", name="Note Late-night scroll", exact=True)
+            note.click()
+            expect(page.get_by_text("Noted · 2 times")).to_be_visible()
+            page.reload()
+            expect(page.get_by_text("Noted · 2 times")).to_be_visible()
             assert_layout(page)
 
         print(f"{mount} passed at 390px in auto day/night and both overrides, with offline reload and installability.")
+
+    with browser.new_context(**phone, service_workers="block") as context:
+        context.route("**/*", local_network)
+        context.add_init_script("Object.defineProperty(window, 'indexedDB', { value: undefined })")
+        page = context.new_page()
+        page.clock.set_fixed_time(day_time)
+        page.goto(base + "/habit-tracker/")
+        page.get_by_role("button", name="Complete Drink water").click()
+        expect(page.get_by_text("Health · Sapling · 9-day streak")).to_be_visible()
+        page.reload()
+        expect(page.get_by_text("Health · Sapling · 9-day streak")).to_be_visible()
+        expect(page.get_by_text("690 XP")).to_be_visible()
+    print("localStorage fallback persists a completion across reload.")
