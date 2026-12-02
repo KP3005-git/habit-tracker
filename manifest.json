@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "Habit Tracker",
+  "short_name": "Habit Tracker",
+  "description": "A daily garden for your habits.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#3B8F46",
+  "background_color": "#CDE9F8",
+  "icons": [
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
