@@ -1,7 +1,8 @@
-import { changeLog, dateKey, habitProgress, overallProgress, stages, todayKey } from './habits.js';
+import { categories, changeLog, dateKey, habitProgress, isActiveHabit, overallProgress, stages, todayKey } from './habits.js';
 import { shiftMonth } from './month.js';
 import { renderMonth } from './month-view.js';
 import { seedState } from './seed.js';
+import { archiveHabit, saveHabit, saveIdentity } from './setup.js';
 import { openStore } from './storage.js';
 import { localDate, localTime, localZone } from './sun.js';
 import { modes, resolveTheme, themeKey } from './theme.js';
@@ -77,6 +78,7 @@ function updateState(change, afterSave) {
       storageStatus.hidden = false;
     }
   });
+  return pending;
 }
 
 modeButton.addEventListener('click', () => {
@@ -114,7 +116,7 @@ function updateLog(habit, action) {
 
 function goodRow(row, habit, today, burst) {
   const { current, done, stage, wilting } = habitProgress(habit, state.logs, today);
-  const category = habit.category[0].toUpperCase() + habit.category.slice(1);
+  const category = categories[habit.category];
   const icon = stage.toLowerCase().replaceAll(' ', '-');
   row.dataset.category = habit.category;
   fillRow(row, habit.name, `${category} · ${stage} · ${current}-day streak`, icon);
@@ -176,7 +178,7 @@ function renderToday(today, burstHabit = null) {
   list.replaceChildren();
   weeds.replaceChildren();
   for (const habit of state.habits) {
-    if (habit.createdOn > today || (habit.archivedOn !== null && habit.archivedOn <= today)) continue;
+    if (!isActiveHabit(habit, today)) continue;
     const good = habit.type === 'good';
     const row = document.createElement(good ? 'li' : 'div');
     row.className = 'glass habit-row';
@@ -188,21 +190,22 @@ function renderToday(today, burstHabit = null) {
       weedRow(row, habit, today);
       weeds.append(row);
     }
+    const heading = row.querySelector('h3');
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.className = 'habit-edit';
+    edit.dataset.action = 'edit';
+    edit.textContent = habit.name;
+    edit.setAttribute('aria-label', `Edit ${habit.name}`);
+    edit.title = 'Edit habit';
+    edit.addEventListener('click', () => openSetup(habit));
+    heading.replaceChildren(edit);
     if (habit.id === focusedHabit && focusedAction) {
       const control = row.querySelector(`[data-action="${focusedAction}"]:enabled`) ??
         row.querySelector('button:enabled');
       control?.focus({ preventScroll: true });
     }
   }
-}
-
-try {
-  store = await openStore(() => seedState(new Date(), legacyTheme()));
-  state = store.state;
-  refreshSky();
-} catch {
-  storageStatus.textContent = 'Could not open habit storage. Reload to try again.';
-  storageStatus.hidden = false;
 }
 
 function refreshMonth() {
@@ -218,15 +221,154 @@ for (const button of monthView.querySelectorAll('[data-month-step]')) {
 }
 
 const tabs = document.querySelectorAll('.navigation button');
+const setupTitle = document.querySelector('#setup-title');
+const form = document.querySelector('#habit-form');
+const identity = form.elements.identity;
+const habitName = form.elements.habitName;
+const categoryPanel = form.querySelector('#setup-categories');
+const categoryFieldset = categoryPanel.querySelector('fieldset');
+const categoryOptions = form.querySelector('#category-options');
+const preview = form.querySelector('#setup-preview');
+const saveButton = form.querySelector('.setup-save');
+const archiveButton = form.querySelector('.setup-archive');
+const identityButton = form.querySelector('#save-identity');
+const identityStatus = form.querySelector('#identity-status');
+let editingHabit = null;
+let setupVisit = 0;
+
+for (const [category, title] of Object.entries(categories)) {
+  const label = document.createElement('label');
+  label.className = 'setup-option';
+  label.dataset.category = category;
+  const radio = document.createElement('input');
+  radio.type = 'radio';
+  radio.name = 'category';
+  radio.value = category;
+  radio.required = true;
+  label.append(radio, title);
+  categoryOptions.append(label);
+}
+
+function showView(view) {
+  for (const tab of tabs) {
+    const active = tab.dataset.view === view;
+    document.getElementById(tab.dataset.view).hidden = !active;
+    if (active) tab.setAttribute('aria-current', 'page');
+    else tab.removeAttribute('aria-current');
+  }
+  if (view !== 'new') setupVisit++;
+  refreshMonth();
+}
+
+function refreshPreview() {
+  const weed = form.elements.type.value === 'weed';
+  const category = weed ? '' : form.elements.category.value;
+  categoryPanel.hidden = weed;
+  categoryFieldset.disabled = weed;
+
+  preview.replaceChildren();
+  preview.dataset.category = category;
+  preview.classList.toggle('weed-row', weed);
+  const stage = editingHabit && state
+    ? habitProgress(editingHabit, state.logs, dateElement.dateTime).stage
+    : 'Seed';
+  fillRow(preview, habitName.value.trim() || 'Habit name',
+    weed ? 'Weed · Logged, not judged' : categories[category] ?? 'Choose a category',
+    weed ? 'weed' : stage.toLowerCase().replaceAll(' ', '-'));
+  if (!weed) {
+    const xp = document.createElement('span');
+    xp.className = 'preview-xp';
+    xp.textContent = '+15 XP';
+    preview.append(xp);
+  }
+}
+
+function openSetup(habit = null) {
+  if (!state) return;
+  setupVisit++;
+  editingHabit = habit;
+  form.reset();
+  habitName.setCustomValidity('');
+  identity.value = state.settings.identityLine;
+  identityStatus.hidden = true;
+  habitName.value = habit?.name ?? '';
+  form.elements.type.value = habit?.type ?? 'good';
+  form.elements.category.value = habit?.category ?? '';
+  setupTitle.textContent = habit ? 'Edit habit' : 'New habit';
+  archiveButton.hidden = !habit;
+  refreshPreview();
+  showView('new');
+  if (habit) setupTitle.focus();
+}
+
+form.addEventListener('input', (event) => {
+  if (event.target === identity) {
+    identityStatus.hidden = true;
+    return;
+  }
+  habitName.setCustomValidity('');
+  refreshPreview();
+});
+
+async function commitSetup(change, stay = false) {
+  const visit = setupVisit;
+  const buttons = [saveButton, archiveButton, identityButton];
+  for (const button of buttons) button.disabled = true;
+  await updateState(change, () => {
+    renderToday(dateElement.dateTime);
+    refreshMonth();
+    if (visit !== setupVisit) return;
+    if (stay) {
+      identityStatus.textContent = 'Identity saved.';
+      identityStatus.hidden = identity.value.trim() !== state.settings.identityLine;
+    } else {
+      showView('today');
+      document.querySelector('[data-view="today"]').focus();
+    }
+  });
+  for (const button of buttons) button.disabled = false;
+}
+
+identityButton.addEventListener('click', () => {
+  const line = identity.value;
+  commitSetup((current) => saveIdentity(current, line), true);
+});
+
+form.addEventListener('submit', (event) => {
+  event.preventDefault();
+  if (saveButton.disabled) return;
+  const name = habitName.value;
+  if (!name.trim()) {
+    habitName.setCustomValidity('Enter a habit name.');
+    habitName.reportValidity();
+    return;
+  }
+  const draft = { name, type: form.elements.type.value, category: form.elements.category.value };
+  const line = identity.value;
+  const editingId = editingHabit?.id ?? null;
+  const id = editingId ?? crypto.randomUUID();
+  commitSetup((current) => saveIdentity(saveHabit(current, draft, new Date(), id, editingId), line));
+});
+
+archiveButton.addEventListener('click', () => {
+  const id = editingHabit.id;
+  commitSetup((current) => archiveHabit(current, id, new Date()));
+});
+
 for (const tab of tabs) {
   tab.addEventListener('click', () => {
-    for (const item of tabs) {
-      document.getElementById(item.dataset.view).hidden = item !== tab;
-      item.removeAttribute('aria-current');
-    }
-    tab.setAttribute('aria-current', 'page');
-    refreshMonth();
+    if (tab.dataset.view === 'new') openSetup();
+    else showView(tab.dataset.view);
   });
+}
+
+try {
+  store = await openStore(() => seedState(new Date(), legacyTheme()));
+  state = store.state;
+  refreshSky();
+} catch {
+  storageStatus.textContent = 'Could not open habit storage. Reload to try again.';
+  storageStatus.hidden = false;
 }
 
 if ('serviceWorker' in navigator) {

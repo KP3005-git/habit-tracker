@@ -4,6 +4,13 @@ const day = 86_400_000;
 const xpPerDone = 15;
 const xpPerLevel = 300;
 export const stages = ['Seed', 'Sprout', 'Sapling', 'Young tree', 'Strong tree'];
+export const categories = {
+  fitness: 'Fitness',
+  health: 'Health',
+  learning: 'Learning',
+  mindfulness: 'Mindfulness',
+};
+
 const stageThresholds = [0, 2, 7, 14, 21];
 
 export const dateKey = (date) => new Date(date).toISOString().slice(0, 10);
@@ -45,13 +52,18 @@ export function overallProgress(logs, today) {
   };
 }
 
+export function isActiveHabit(habit, date) {
+  return habit.createdOn <= date && (habit.archivedOn === null || date < habit.archivedOn);
+}
+
 export function changeLog(state, habitId, action, now, id) {
   const date = todayKey(now);
   const habit = state.habits.find((item) => item.id === habitId);
-  if (!habit || habit.createdOn > date || (habit.archivedOn !== null && habit.archivedOn <= date)) {
+  if (!habit || !isActiveHabit(habit, date)) {
     return state;
   }
   const kind = habit.type === 'good' ? 'done' : 'noted';
+  if (kind === 'done' ? action !== 'done' : !['note', 'undo'].includes(action)) return state;
   const index = state.logs.findLastIndex((log) =>
     log.habitId === habitId && log.date === date && log.kind === kind);
   if (kind === 'noted' && action === 'undo' && index === -1) return state;

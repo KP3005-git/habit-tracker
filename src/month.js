@@ -1,10 +1,7 @@
-import { dateKey, shiftDate } from './habits.js';
+import { categories, dateKey, shiftDate } from './habits.js';
 
 export const gardenMarks = {
-  fitness: 'Fitness',
-  health: 'Health',
-  learning: 'Learning',
-  mindfulness: 'Mindfulness',
+  ...categories,
   weed: 'Weeds',
 };
 
@@ -17,16 +14,15 @@ export function shiftMonth(month, offset) {
 export function monthWeeks(month, { habits, logs }, today) {
   const start = `${month}-01`;
   const end = `${shiftMonth(month, 1)}-01`;
-  const categories = new Map(habits.map(({ id, type, category }) => [
-    id, type === 'weed' ? { kind: 'noted', mark: 'weed' } : { kind: 'done', mark: category },
-  ]));
+  const habitsById = new Map(habits.map((habit) => [habit.id, habit]));
   const marksByDate = new Map();
   for (const log of logs) {
     if (log.date < start || log.date >= end) continue;
-    const category = categories.get(log.habitId);
-    if (category?.kind !== log.kind) continue;
+    const habit = habitsById.get(log.habitId);
+    if (!habit || (habit.archivedOn && log.date > habit.archivedOn)) continue;
+    const mark = log.kind === 'noted' ? 'weed' : log.category ?? habit.category;
     if (!marksByDate.has(log.date)) marksByDate.set(log.date, new Set());
-    marksByDate.get(log.date).add(category.mark);
+    marksByDate.get(log.date).add(mark);
   }
 
   const cells = Array(new Date(start).getUTCDay()).fill(null);
