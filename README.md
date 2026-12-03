@@ -10,10 +10,10 @@ npm run build
 npm start
 ```
 
-Open `http://127.0.0.1:4173/habit-tracker/`. After the first load over HTTPS or localhost, use your browser’s **Install** or **Add to Home Screen** action (on iPhone, Safari’s Share menu). The app works offline after that first load. The localhost address above is for the device running the server.
+The live app is at [https://kp3005-git.github.io/habit-tracker/](https://kp3005-git.github.io/habit-tracker/). Habits, settings, and logs stay in the browser on your device. Under **New → Backup**, use **Export JSON** to save a copy and **Import JSON** to restore it. Import replaces the current garden after you confirm.
 
-Habits, settings, and logs stay in the browser on your device. Under **New → Backup**, use **Export JSON** to save a copy and **Import JSON** to restore it. Import replaces the current garden after you confirm. Keep backup files private and outside this repository.
+To install on an iPhone: open that link in Safari, tap Share, then **Add to Home Screen**. On Android, open it in Chrome and use **Install app** or **Add to Home Screen**. After the first load, the app works offline.
 
-This private repository has no GitHub Pages deploy. Pages can expose a public site even from a private repository. Publishing live requires Kaelen’s explicit approval.
+To run it locally with Node.js 22 or newer, use the commands above and open `http://127.0.0.1:4173/habit-tracker/`.
 
 The skills in `.agents/skills` and `.cursor/skills` are copies from [mattpocock/skills](https://github.com/mattpocock/skills) (commit `bbadaa631c37af594e5a05c9cefacd9956136b18`) under the MIT License. Copyright (c) 2026 Matt Pocock. See `.agents/skills/THIRD_PARTY_NOTICES.md`.
