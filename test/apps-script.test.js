@@ -111,6 +111,11 @@ function server({ secret = key } = {}) {
   };
   return {
     raw, rows, writes, acquisitions: () => acquisitions,
+    callDoPost: (event) => {
+      const result = JSON.parse(context.doPost(event));
+      assert.equal(held, false);
+      return result;
+    },
     post: (body) => raw(JSON.stringify({ key, ...body })),
     emulateWebApp() {
       context.setupHabitSync();
@@ -194,4 +199,271 @@ test('devices exchange independent entries and permanently reconcile duplicate c
   }
   assert.equal(sync(a), a);
   assert.equal(sync(b), b);
+});
+
+const REGEX_PRECEDING_KEYWORDS = new Set([
+  'return', 'throw', 'case', 'default', 'delete', 'void', 'typeof',
+  'await', 'yield', 'in', 'instanceof', 'new', 'else', 'do', 'of',
+]);
+const ES2020_MEMBER_APIS = new Set([
+  'replaceAll', 'matchAll', 'findLast', 'findLastIndex', 'toSorted', 'toReversed', 'toSpliced',
+]);
+const ES2020_STATIC_APIS = new Map([
+  ['Object', new Set(['hasOwn', 'groupBy'])],
+  ['Promise', new Set(['allSettled', 'any'])],
+  ['Map', new Set(['groupBy'])],
+  ['import', new Set(['meta'])],
+]);
+
+function canStartRegex(prev) {
+  if (!prev) return true;
+  if (prev.type === 'ident') return REGEX_PRECEDING_KEYWORDS.has(prev.value);
+  return prev.type === 'punct' && !['', ')', ']', '++', '--'].includes(prev.value);
+}
+
+function findEs2020PlusSyntax(source) {
+  const findings = [];
+  const templateBraces = [];
+  let line = 1;
+  let index = 0;
+  let prev = null;
+  let prevPrev = null;
+
+  const pushToken = (type, value) => {
+    prevPrev = prev;
+    prev = { type, value };
+  };
+
+  const scanTemplateChunk = () => {
+    while (index < source.length) {
+      const ch = source[index];
+      if (ch === '\\') {
+        if (source[index + 1] === '\n') line++;
+        index += 2;
+      } else if (ch === '`') {
+        index++;
+        pushToken('template', '`');
+        return;
+      } else if (ch === '$' && source[index + 1] === '{') {
+        index += 2;
+        templateBraces.push(0);
+        pushToken('punct', '${');
+        return;
+      } else {
+        if (ch === '\n') line++;
+        index++;
+      }
+    }
+  };
+
+  while (index < source.length) {
+    const ch = source[index];
+    const next = source[index + 1];
+
+    if (ch === ' ' || ch === '\t' || ch === '\r' || ch === '\n') {
+      if (ch === '\n') line++;
+      index++;
+      continue;
+    }
+
+    if (ch === '/' && next === '/') {
+      while (index < source.length && source[index] !== '\n') index++;
+      continue;
+    }
+
+    if (ch === '/' && next === '*') {
+      index += 2;
+      while (index < source.length && !(source[index] === '*' && source[index + 1] === '/')) {
+        if (source[index] === '\n') line++;
+        index++;
+      }
+      index += 2;
+      continue;
+    }
+
+    if (ch === '\'' || ch === '"') {
+      const quote = ch;
+      index++;
+      while (index < source.length && source[index] !== quote) {
+        if (source[index] === '\\') {
+          if (source[index + 1] === '\n') line++;
+          index += 2;
+        } else {
+          if (source[index] === '\n') line++;
+          index++;
+        }
+      }
+      index++;
+      pushToken('string', quote);
+      continue;
+    }
+
+    if (ch === '`') {
+      index++;
+      scanTemplateChunk();
+      continue;
+    }
+
+    if (ch === '/' && canStartRegex(prev)) {
+      const startLine = line;
+      let inClass = false;
+      index++;
+      while (index < source.length) {
+        const cur = source[index];
+        if (cur === '\\') {
+          index += 2;
+        } else if (cur === '[' && !inClass) {
+          inClass = true;
+          index++;
+        } else if (cur === ']' && inClass) {
+          inClass = false;
+          index++;
+        } else if (cur === '/' && !inClass) {
+          index++;
+          break;
+        } else {
+          if (cur === '\n') line++;
+          index++;
+        }
+      }
+      let flags = '';
+      while (index < source.length && /[a-zA-Z]/.test(source[index])) flags += source[index++];
+      if (/[dv]/.test(flags)) findings.push({ line: startLine, syntax: `regex /${flags} flag` });
+      pushToken('regex', '/');
+      continue;
+    }
+
+    if (/[0-9]/.test(ch) || (ch === '.' && /[0-9]/.test(next || ''))) {
+      const startLine = line;
+      const start = index;
+      if (ch === '0' && /[bBoOxX]/.test(next || '')) {
+        index += 2;
+        while (index < source.length && /[0-9a-fA-F_]/.test(source[index])) index++;
+      } else {
+        while (index < source.length && /[0-9_]/.test(source[index])) index++;
+        if (source[index] === '.') {
+          index++;
+          while (index < source.length && /[0-9_]/.test(source[index])) index++;
+        }
+        if ((source[index] === 'e' || source[index] === 'E') && /[0-9+-]/.test(source[index + 1] || '')) {
+          index++;
+          if (source[index] === '+' || source[index] === '-') index++;
+          while (index < source.length && /[0-9_]/.test(source[index])) index++;
+        }
+      }
+      const literal = source.slice(start, index);
+      if (literal.includes('_')) findings.push({ line: startLine, syntax: `numeric separator (${literal})` });
+      if (source[index] === 'n') {
+        index++;
+        findings.push({ line: startLine, syntax: `BigInt literal (${literal}n)` });
+      }
+      pushToken('number', literal);
+      continue;
+    }
+
+    if (/[a-zA-Z_$]/.test(ch)) {
+      const start = index;
+      while (index < source.length && /[a-zA-Z0-9_$]/.test(source[index])) index++;
+      const ident = source.slice(start, index);
+      if (ident === 'globalThis') findings.push({ line, syntax: 'globalThis' });
+      if (prev && prev.type === 'punct' && prev.value === '.') {
+        const staticSet = prevPrev && prevPrev.type === 'ident' ? ES2020_STATIC_APIS.get(prevPrev.value) : null;
+        if (staticSet && staticSet.has(ident)) {
+          findings.push({ line, syntax: `${prevPrev.value}.${ident}` });
+        } else if (ES2020_MEMBER_APIS.has(ident) || (ident === 'at' && source[index] === '(')) {
+          findings.push({ line, syntax: `.${ident}` });
+        }
+      }
+      pushToken('ident', ident);
+      continue;
+    }
+
+    if (ch === '?' && next === '?' && source[index + 2] === '=') {
+      findings.push({ line, syntax: '??=' });
+      index += 3;
+      pushToken('punct', '??=');
+      continue;
+    }
+    if (ch === '?' && next === '?') {
+      findings.push({ line, syntax: '??' });
+      index += 2;
+      pushToken('punct', '??');
+      continue;
+    }
+    if ((ch === '&' && next === '&' && source[index + 2] === '=') ||
+      (ch === '|' && next === '|' && source[index + 2] === '=')) {
+      const op = source.slice(index, index + 3);
+      findings.push({ line, syntax: op });
+      index += 3;
+      pushToken('punct', op);
+      continue;
+    }
+    if (ch === '?' && next === '.' && !/[0-9]/.test(source[index + 2] || '')) {
+      findings.push({ line, syntax: '?.' });
+      index += 2;
+      pushToken('punct', '?.');
+      continue;
+    }
+    if (ch === '#') {
+      findings.push({ line, syntax: 'private identifier (#)' });
+      index++;
+      pushToken('punct', '#');
+      continue;
+    }
+
+    if (ch === '{' && templateBraces.length) templateBraces[templateBraces.length - 1]++;
+    if (ch === '}' && templateBraces.length) {
+      if (templateBraces[templateBraces.length - 1] === 0) {
+        templateBraces.pop();
+        index++;
+        scanTemplateChunk();
+        continue;
+      }
+      templateBraces[templateBraces.length - 1]--;
+    }
+
+    if (ch === '(' && prev && prev.type === 'ident' && prev.value === 'import') {
+      findings.push({ line, syntax: 'dynamic import()' });
+    }
+    if ((ch === '+' && next === '+') || (ch === '-' && next === '-')) {
+      const op = ch + next;
+      index += 2;
+      pushToken('punct', op);
+      continue;
+    }
+
+    index++;
+    pushToken('punct', ch);
+  }
+
+  return findings;
+}
+
+test('apps-script/Code.gs parses cleanly and avoids ES2020+ syntax rejected by Apps Script', () => {
+  new vm.Script(script, { filename: 'apps-script/Code.gs' });
+  assert.deepEqual(findEs2020PlusSyntax(script), []);
+  assert.deepEqual(
+    findEs2020PlusSyntax('const limit = 45_000 + 1_000_000; const v = a?.b ?? c; a ??= 1; const big = 10n;'),
+    [
+      { line: 1, syntax: 'numeric separator (45_000)' },
+      { line: 1, syntax: 'numeric separator (1_000_000)' },
+      { line: 1, syntax: '?.' },
+      { line: 1, syntax: '??' },
+      { line: 1, syntax: '??=' },
+      { line: 1, syntax: 'BigInt literal (10n)' },
+    ],
+  );
+  assert.deepEqual(
+    findEs2020PlusSyntax("const s = '45_000 ?? ?.'; const r = /\\?\\.\\d_0/; const n = ok ? .5 : 1; // 1_000"),
+    [],
+  );
+});
+
+test('doPost rejects missing or partial event objects without throwing or taking a lock', () => {
+  const sheet = server();
+  const invalid = { ok: false, error: 'Invalid request' };
+  for (const event of [undefined, null, {}, { postData: null }, { postData: {} }]) {
+    assert.deepEqual(sheet.callDoPost(event), invalid);
+  }
+  assert.equal(sheet.acquisitions(), 0);
 });
