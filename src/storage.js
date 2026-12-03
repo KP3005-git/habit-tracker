@@ -1,3 +1,5 @@
+import { createEmptyState } from './state.js';
+
 const databaseName = 'habit-tracker';
 const storeName = 'documents';
 const key = 'habit-tracker-state';
@@ -36,7 +38,7 @@ function readFallback() {
   return JSON.parse(localStorage.getItem(key));
 }
 
-export async function openStore(create) {
+export async function openStore(create = createEmptyState) {
   const database = await openDatabase().catch(() => null);
   if (database) {
     try {

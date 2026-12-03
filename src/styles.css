@@ -108,7 +108,7 @@ h1 { font-size: clamp(20px, 7vw, 29px); line-height: 1; letter-spacing: -.022em;
     inset 0 7px 9px -7px #fff, 0 5px 10px var(--shadow);
 }
 
-.navigation {
+.navigation:not([hidden]) {
   display: grid;
   grid-template-columns: 1.08fr 1fr 1fr;
   gap: 6px;
@@ -556,3 +556,20 @@ h2 { color: var(--sky-ink); font-size: 22px; line-height: 1.05; letter-spacing: 
 #category-colors .setup-option::before { mask: none; border-radius: 50%; }
 .category-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .category-actions .setup-save { padding-inline: 12px; font-size: 17px; }
+
+.welcome {
+  margin-top: 12px;
+  padding: 18px 16px;
+}
+.welcome h2 { color: var(--ink); font-size: clamp(26px, 8vw, 34px); }
+.welcome > p { margin: 6px 0 18px; }
+#welcome-form label { font-weight: 650; }
+#welcome-form label span { font-size: 13px; font-weight: 500; }
+#welcome-form .category-actions { margin-top: 12px; }
+.empty-habits { padding: 12px; }
+.empty-habits .setup-save { margin-top: 8px; padding-inline: 14px; font-size: 17px; }
+#empty-weeds { margin: 0; }
+.welcome .setup-secondary, .backup-panel button { min-height: 44px; }
+.backup-panel { margin-top: 10px; padding: 12px; }
+.backup-panel > p { margin: 4px 0 8px; font-size: 13px; }
+#backup-status:empty { margin: 0; }

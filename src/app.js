@@ -1,8 +1,9 @@
+import { parseBackup, serializeBackup } from './backup.js';
 import { archiveCategory, CategoryError, categoryDetails, categoryPalette, saveCategory, selectableCategories } from './categories.js';
 import { changeLog, dateKey, habitProgress, isActiveHabit, overallProgress, stages, todayKey } from './habits.js';
 import { shiftMonth } from './month.js';
 import { renderMonth } from './month-view.js';
-import { seedState } from './seed.js';
+import { createEmptyState, defaultIdentity } from './state.js';
 import { archiveHabit, saveHabit, saveIdentity } from './setup.js';
 import { openStore } from './storage.js';
 import { localDate, localTime, localZone } from './sun.js';
@@ -20,6 +21,8 @@ const rowTemplate = document.querySelector('#row-content');
 const checkTemplate = document.querySelector('#check-control');
 const list = document.querySelector('#habit-list');
 const weeds = document.querySelector('#weed-list');
+const emptyHabits = document.querySelector('#empty-habits');
+const emptyWeeds = document.querySelector('#empty-weeds');
 const levelRing = document.querySelector('.level');
 const storageStatus = document.querySelector('#storage-status');
 const monthView = document.querySelector('#month');
@@ -209,6 +212,9 @@ function renderToday(today, burstHabit = null) {
       control?.focus({ preventScroll: true });
     }
   }
+  list.hidden = !list.childElementCount;
+  emptyHabits.hidden = !list.hidden;
+  emptyWeeds.hidden = Boolean(weeds.childElementCount);
 }
 
 function refreshMonth() {
@@ -223,7 +229,10 @@ for (const button of monthView.querySelectorAll('[data-month-step]')) {
   });
 }
 
-const tabs = document.querySelectorAll('.navigation button');
+const navigation = document.querySelector('.navigation');
+const tabs = navigation.querySelectorAll('button');
+const welcome = document.querySelector('#welcome');
+const welcomeForm = document.querySelector('#welcome-form');
 const setupTitle = document.querySelector('#setup-title');
 const form = document.querySelector('#habit-form');
 const identity = form.elements.identity;
@@ -348,6 +357,8 @@ archiveCategoryButton.addEventListener('click', () => {
 });
 
 function showView(view) {
+  welcome.hidden = true;
+  navigation.hidden = false;
   for (const tab of tabs) {
     const active = tab.dataset.view === view;
     document.getElementById(tab.dataset.view).hidden = !active;
@@ -470,10 +481,101 @@ for (const tab of tabs) {
   });
 }
 
+document.querySelector('#add-habit').addEventListener('click', () => {
+  openSetup();
+  setupTitle.focus();
+});
+
+welcomeForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const line = welcomeForm.elements.identity.value.trim() || defaultIdentity;
+  const add = event.submitter?.value === 'add';
+  const buttons = welcomeForm.querySelectorAll('button');
+  for (const button of buttons) button.disabled = true;
+  await updateState((current) => {
+    if (!current.settings.firstRunPending) return current;
+    const next = saveIdentity(current, line);
+    return { ...next, settings: { ...next.settings, firstRunPending: false } };
+  }, () => {
+    renderToday(dateElement.dateTime);
+    if (add) {
+      openSetup();
+      setupTitle.focus();
+    } else {
+      showView('today');
+      tabs[0].focus();
+    }
+  });
+  for (const button of buttons) button.disabled = false;
+});
+
+const exportBackup = document.querySelector('#export-backup');
+const importBackup = document.querySelector('#import-backup');
+const backupFile = document.querySelector('#backup-file');
+const backupStatus = document.querySelector('#backup-status');
+
+exportBackup.addEventListener('click', () => {
+  updateState((current) => current, () => {
+    const blob = new Blob([serializeBackup(state)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const download = document.createElement('a');
+    download.href = url;
+    download.download = `habit-tracker-${dateElement.dateTime}.json`;
+    document.body.append(download);
+    download.click();
+    download.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    backupStatus.textContent = 'Backup downloaded.';
+  });
+});
+
+importBackup.addEventListener('click', () => backupFile.click());
+backupFile.addEventListener('change', async () => {
+  const file = backupFile.files[0];
+  backupFile.value = '';
+  if (!file) return;
+  importBackup.disabled = true;
+  backupStatus.textContent = '';
+  try {
+    let backup;
+    try {
+      backup = parseBackup(await file.text());
+    } catch {
+      backupStatus.textContent = 'Choose a valid Habit Tracker version 1 JSON backup.';
+      return;
+    }
+    if (!window.confirm('Replace the settings, categories, habits, and logs on this device with this backup?')) {
+      backupStatus.textContent = 'Import canceled.';
+      return;
+    }
+    await updateState(() => ({
+      ...backup,
+      settings: { ...backup.settings, firstRunPending: false },
+    }), () => {
+      refreshSky();
+      renderToday(dateElement.dateTime);
+      refreshMonth();
+      if (!document.querySelector('#new').hidden) openSetup();
+      backupStatus.textContent = 'Backup restored.';
+    }, () => {
+      backupStatus.textContent = 'Could not restore the backup. Please try again.';
+      return true;
+    });
+  } finally {
+    importBackup.disabled = false;
+  }
+});
+
 try {
-  store = await openStore(() => seedState(new Date(), legacyTheme()));
+  store = await openStore(() => createEmptyState(legacyTheme()));
   state = store.state;
   refreshSky();
+  if (state.settings.firstRunPending) {
+    welcomeForm.elements.identity.value = state.settings.identityLine;
+    welcome.hidden = false;
+  } else {
+    showView('today');
+  }
 } catch {
   storageStatus.textContent = 'Could not open habit storage. Reload to try again.';
   storageStatus.hidden = false;
