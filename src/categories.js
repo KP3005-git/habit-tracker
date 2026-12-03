@@ -1,3 +1,4 @@
+import { nextTimestamp } from './record-time.js';
 import { todayKey } from './habits.js';
 
 const builtIns = [
@@ -18,20 +19,20 @@ export const categoryPalette = [
 ];
 
 export function selectableCategories(state) {
-  return [...builtIns, ...(state.customCategories ?? []).filter((category) => category.archivedOn === null)];
+  return [...builtIns, ...(state.customCategories ?? []).filter((category) => !category.deletedAt && category.archivedOn === null)];
 }
 
 export function categoryDetails(state, id) {
   if (id === 'weed') return weeds;
   if (id === 'fitness') return legacyFitness;
   return builtIns.find((category) => category.id === id) ??
-    state.customCategories?.find((category) => category.id === id) ??
+    state.customCategories?.find((category) => category.id === id && !category.deletedAt) ??
     { id, name: 'Other', color: '#796D62' };
 }
 
 export class CategoryError extends Error {}
 
-export function saveCategory(state, draft, id, editing = false) {
+export function saveCategory(state, draft, id, editing = false, now = new Date()) {
   const name = draft.name.trim().replace(/\s+/g, ' ');
   if (['fitness', 'gym'].includes(name.toLowerCase())) throw new CategoryError('Fitness lives in King Maker.');
   if (!name) throw new CategoryError('Enter a category name.');
@@ -43,10 +44,10 @@ export function saveCategory(state, draft, id, editing = false) {
     name.toLowerCase() === weeds.name.toLowerCase()) {
     throw new CategoryError('That category name is already in use.');
   }
-  const category = { id, name, color: draft.color, archivedOn: null };
+  const previous = editing ? activeCustomCategory(state, id) : undefined;
+  const category = { id, name, color: draft.color, archivedOn: null, updatedAt: nextTimestamp(now, previous) };
   if (!editing) return { ...state, customCategories: [...customCategories, category] };
 
-  activeCustomCategory(state, id);
   return {
     ...state,
     customCategories: customCategories.map((entry) => entry.id === id ? category : entry),
@@ -54,7 +55,7 @@ export function saveCategory(state, draft, id, editing = false) {
 }
 
 function activeCustomCategory(state, id) {
-  const category = state.customCategories?.find((entry) => entry.id === id && entry.archivedOn === null);
+  const category = state.customCategories?.find((entry) => entry.id === id && !entry.deletedAt && entry.archivedOn === null);
   if (!category) throw new CategoryError('This category is no longer available to edit.');
   return category;
 }
@@ -64,6 +65,6 @@ export function archiveCategory(state, id, now) {
   return {
     ...state,
     customCategories: state.customCategories.map((entry) =>
-      entry === category ? { ...category, archivedOn: todayKey(now) } : entry),
+      entry === category ? { ...category, archivedOn: todayKey(now), updatedAt: nextTimestamp(now, category) } : entry),
   };
 }

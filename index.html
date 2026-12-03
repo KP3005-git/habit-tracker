@@ -145,6 +145,26 @@
           </div>
           <p id="backup-status" role="status"></p>
         </section>
+        <section class="glass setup-panel sync-panel" aria-labelledby="sync-title">
+          <h3 id="sync-title">Sync</h3>
+          <form id="sync-form" novalidate>
+            <label for="sync-url">Apps Script URL</label>
+            <input id="sync-url" name="url" type="url" autocapitalize="none" spellcheck="false"
+              aria-describedby="sync-url-error">
+            <p class="sync-error" id="sync-url-error" role="alert" hidden></p>
+            <label for="sync-key">Shared key</label>
+            <input id="sync-key" name="key" type="password" autocomplete="off"
+              aria-describedby="sync-key-error">
+            <p class="sync-error" id="sync-key-error" role="alert" hidden></p>
+            <div class="category-actions">
+              <button class="setup-secondary" type="submit">Save</button>
+              <button class="setup-secondary" id="sync-now" type="button" disabled>Sync now</button>
+              <button class="setup-secondary" id="sync-disconnect" type="button" disabled>Disconnect</button>
+            </div>
+          </form>
+          <p id="sync-status" role="status">Not connected</p>
+          <p class="sync-privacy">The Sheet will hold your habit names and logs. Keep it private.</p>
+        </section>
       </section>
       <p id="storage-status" role="status" hidden></p>
     </main>

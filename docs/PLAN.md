@@ -10,11 +10,11 @@ It is a system for showing up, not a scoreboard for being perfect.
 
 ## Who it is for
 
-Kaelen, as a daily personal tool. Data stays on his device. It is not a social app, not a gym log, and not connected to King Maker / My Fitness Tracker or Finance Hub.
+Kaelen, as a daily personal tool. Data is saved on his device first, with optional cross-device sync through his private Google Sheet. It is not a social app, not a gym log, and not connected to King Maker / My Fitness Tracker or Finance Hub.
 
 ## Locked decisions
 
-- **Repo:** private `https://github.com/KP3005-git/habit-tracker`. Do not recreate it.
+- **Repo:** public `https://github.com/KP3005-git/habit-tracker`. Do not recreate it.
 - **Look:** `/workspace/habit-tracker-design/v6-glass/` — frosted pale sky glass over a light day sky and a deep night sky. Green sprout logo `#3B8F46`. Seed-to-tree habit icons. Garden-grid calendar. "Weeds noted" / "Logged, not judged." Keep it distinct from King Maker's dark navy glass: this is pale, milky, frosted sky glass.
 - **Palette and layout references:** v4 (day sky, calendar, setup) and v5-night (night sky, darker chrome). Daily already has glass mocks. Month and New reuse the same glass recipe over the v4 / v5 layouts when those screens are built.
 - **Themes:** day and night auto-switch at local sunrise and sunset for Fort Wayne, IN. A manual Auto / Day / Night override is included if it stays cheap.
@@ -173,7 +173,7 @@ PRs follow the repo `pr` skill and `.github/pull_request_template.md`: 390px pho
 - Good habits and weeds, daily schedule, one-tap logs, undo
 - Streaks, growth stages, XP / level (simple curve)
 - Identity line
-- Data on device only, with a simple export / import of a JSON backup
+- Local-first storage with JSON backup and optional cross-device sync through a [private Google Sheet](SYNC.md). Fitness and gym tracking stay out of scope.
 
 **Later, only if he asks**
 

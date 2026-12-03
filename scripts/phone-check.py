@@ -177,12 +177,88 @@ def check_first_habit(browser, url):
         assert not errors, errors
 
 
+def check_sync(browser, url, theme, date, capture):
+    mock_url = "https://script.google.com/macros/s/EXAMPLE-AKfycb/exec"
+    mock_key = "example-shared-key"
+    with browser.new_context(**phone, service_workers="block") as context:
+        context.route("**/*", local_network)
+        offline = False
+        requests = []
+
+        def mock_script(route):
+            body = route.request.post_data_json
+            assert route.request.method == "POST"
+            assert route.request.headers["content-type"] == "text/plain;charset=UTF-8"
+            assert body["key"] == mock_key
+            requests.append(body["action"])
+            if offline:
+                route.abort("internetdisconnected")
+            else:
+                route.fulfill(json={
+                    "ok": True, "serverTime": date.isoformat(), "records": body["records"],
+                    "accepted": len(body["records"]),
+                }, headers={"Access-Control-Allow-Origin": "*"})
+
+        context.route(mock_url, mock_script)
+        page = context.new_page()
+        errors = record_errors(page)
+        page.clock.set_fixed_time(date)
+        page.goto(url, wait_until="networkidle")
+        page.get_by_role("button", name="Continue to Today").click()
+        page.get_by_role("button", name="New", exact=True).click()
+        expect(page.locator("html")).to_have_attribute("data-theme", theme)
+        card = page.get_by_role("region", name="Sync")
+        status = card.get_by_role("status")
+        url_field = card.get_by_label("Apps Script URL")
+        key_field = card.get_by_label("Shared key")
+        expect(status).to_have_text("Not connected")
+        expect(key_field).to_have_attribute("type", "password")
+        card.get_by_role("button", name="Save", exact=True).click()
+        expect(card.get_by_text("Enter a Google Apps Script URL", exact=False)).to_be_visible()
+        expect(card.get_by_text("Enter a shared key", exact=False)).to_be_visible()
+        assert not requests
+        url_field.fill(mock_url)
+        key_field.fill(mock_key)
+        card.get_by_role("button", name="Save", exact=True).click()
+        expected_time = "12:00 PM" if theme == "day" else "9:00 PM"
+        expect(status).to_have_text(f"Synced at {expected_time}")
+        assert requests == ["pull"]
+        card.scroll_into_view_if_needed()
+        assert_layout(page)
+        assert not errors, errors
+        if capture and args.screenshots:
+            page.screenshot(path=args.screenshots / f"sync-{theme}-390.png")
+
+        offline = True
+        card.get_by_role("button", name="Sync now").click()
+        expect(status).to_have_text(
+            "Offline. Changes are saved on this device and will sync when you are back."
+        )
+        assert requests == ["pull", "pull"]
+        card.scroll_into_view_if_needed()
+        assert_layout(page)
+        if capture and args.screenshots and theme == "day":
+            page.screenshot(path=args.screenshots / "sync-offline-day-390.png")
+        # Chromium reports the deliberately aborted network request in the console.
+        assert all("net::ERR_INTERNET_DISCONNECTED" in error for error in errors), errors
+        card.get_by_role("button", name="Disconnect").click()
+        expect(status).to_have_text("Not connected")
+        expect(url_field).to_have_value("")
+        expect(key_field).to_have_value("")
+        assert page.evaluate("localStorage.getItem('habit-tracker-sync')") is None
+        page.reload(wait_until="networkidle")
+        page.get_by_role("button", name="New", exact=True).click()
+        expect(status).to_have_text("Not connected")
+        assert requests == ["pull", "pull"]
+
+
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=chrome if chrome.exists() else None)
     base = args.url.rstrip("/")
     for mount in ("/", "/habit-tracker/"):
         for theme, date in (("day", day_time), ("night", night_time)):
             check_fresh_start(browser, base + mount, theme, date, mount == "/habit-tracker/")
+            check_sync(browser, base + mount, theme, date, mount == "/habit-tracker/")
         check_first_habit(browser, base + mount)
         with browser.new_context(**phone, service_workers="block") as context:
             context.route("**/*", local_network)
@@ -483,7 +559,7 @@ with sync_playwright() as playwright:
             expect(page.locator('.garden-day[aria-current="date"] [data-mark="weed"]')).to_be_visible()
             assert_layout(page)
 
-        print(f"{mount} passed at 390px in auto day/night and both overrides, with first-run, empty views, JSON backup, custom category creation, rename and archive, offline reload, and installability.")
+        print(f"{mount} passed at 390px in auto day/night and both overrides, with first-run, empty views, JSON backup, mocked sync, custom category creation, rename and archive, offline reload, and installability.")
 
     with browser.new_context(**phone, service_workers="block") as context:
         context.route("**/*", local_network)

@@ -45,7 +45,9 @@ test('logging a wilting habit regrows it from seed and undo restores wilting', (
   });
   assert.equal(overallProgress(logged.logs, today).xp, 480);
   const undone = changeLog(logged, breath.id, 'done', now, 'unused');
-  assert.deepEqual(undone, seeded);
+  assert.deepEqual(undone.logs.filter((log) => !log.deletedAt), seeded.logs);
+  assert.equal(undone.logs.at(-1).id, 'done');
+  assert.ok(undone.logs.at(-1).deletedAt > logged.logs.at(-1).updatedAt);
 });
 
 test('XP advances 15 per done, levels advance every 300, and shared days count once', () => {
@@ -60,7 +62,9 @@ test('weed undo removes only the last note on the current local date', () => {
   const seeded = seedState(now);
   const once = changeLog(seeded, 'scroll', 'note', now, 'note-a');
   const twice = changeLog(once, 'scroll', 'note', now, 'note-b');
-  assert.deepEqual(changeLog(twice, 'scroll', 'undo', now, 'unused'), once);
+  const undone = changeLog(twice, 'scroll', 'undo', now, 'unused');
+  assert.deepEqual(undone.logs.filter((log) => !log.deletedAt), once.logs);
+  assert.equal(undone.logs.at(-1).id, 'note-b');
   const tomorrow = new Date('2026-12-02T05:00:00Z');
   assert.equal(changeLog(twice, 'scroll', 'undo', tomorrow, 'unused'), twice);
   assert.deepEqual(overallProgress(twice.logs, today), overallProgress(seeded.logs, today));
@@ -81,7 +85,8 @@ test('Indianapolis midnight keys each completion to its own day in winter and su
     assert.deepEqual(loggedAgain.logs.map(({ date, loggedAt }) => [date, loggedAt]),
       [[first, firstTap.toISOString()], [second, nextTap.toISOString()]]);
     assert.equal(habitProgress(habit, loggedAgain.logs, second).current, 2);
-    assert.deepEqual(changeLog(loggedAgain, 'read', 'done', nextTap, 'unused'), logged);
+    const undone = changeLog(loggedAgain, 'read', 'done', nextTap, 'unused');
+    assert.deepEqual(undone.logs.filter((log) => !log.deletedAt), logged.logs);
   }
 });
 
