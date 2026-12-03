@@ -3,6 +3,7 @@ import { archiveCategory, CategoryError, categoryDetails, categoryPalette, saveC
 import { changeLog, dateKey, habitProgress, isActiveHabit, overallProgress, stages, todayKey } from './habits.js';
 import { shiftMonth } from './month.js';
 import { renderMonth } from './month-view.js';
+import { mountQuoteCard } from './quote-card.js';
 import { createEmptyState, defaultIdentity } from './state.js';
 import { archiveHabit, saveHabit, saveIdentity } from './setup.js';
 import { createSync, syncSettingsKey } from './sync.js';
@@ -27,6 +28,7 @@ const emptyHabits = document.querySelector('#empty-habits');
 const emptyWeeds = document.querySelector('#empty-weeds');
 const levelRing = document.querySelector('.level');
 const storageStatus = document.querySelector('#storage-status');
+const updateQuoteVisibility = mountQuoteCard(document.querySelector('.quote-card'), document.querySelector('#today'));
 const monthView = document.querySelector('#month');
 let visibleMonth;
 let renderedDate;
@@ -375,6 +377,7 @@ function showView(view) {
     if (active) tab.setAttribute('aria-current', 'page');
     else tab.removeAttribute('aria-current');
   }
+  updateQuoteVisibility();
   if (view !== 'new') setupVisit++;
   refreshMonth();
 }
