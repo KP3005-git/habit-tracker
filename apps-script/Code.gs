@@ -80,7 +80,7 @@ function habitSyncClean(record) {
   const { kind, id, updatedAt, deletedAt } = record;
   const data = Object.fromEntries(HABIT_SYNC_FIELDS[kind].filter((field) => habitSyncOwn(record.data, field))
     .map((field) => [field, record.data[field]]));
-  if (JSON.stringify(data).length > 45_000 || !habitSyncValidData(kind, id, data)) return null;
+  if (JSON.stringify(data).length > 45000 || !habitSyncValidData(kind, id, data)) return null;
   return {
     kind, id, updatedAt: new Date(updatedAt).toISOString(),
     ...(deletedAt ? { deletedAt: new Date(deletedAt).toISOString() } : {}), data,
@@ -89,14 +89,14 @@ function habitSyncClean(record) {
 
 // Keep this version ordering aligned with src/sync-merge.js.
 function habitSyncVersion({ kind, updatedAt, deletedAt, data }) {
-  return JSON.stringify([updatedAt, deletedAt ? 0 : 1, deletedAt ?? '',
+  return JSON.stringify([updatedAt, deletedAt ? 0 : 1, (deletedAt == null ? '' : deletedAt),
     HABIT_SYNC_FIELDS[kind].map((field) => data[field]),
     HABIT_SYNC_FIELDS[kind].map((field) => habitSyncOwn(data, field))]);
 }
 
 function habitSyncRow({ kind, id, updatedAt, deletedAt, data }) {
   // Force text, including numeric-looking IDs, dates, and literal leading apostrophes.
-  return [kind, id, updatedAt, deletedAt ?? '', JSON.stringify(data)].map((value) => value ? "'" + value : '');
+  return [kind, id, updatedAt, (deletedAt == null ? '' : deletedAt), JSON.stringify(data)].map((value) => value ? "'" + value : '');
 }
 
 function doPost(event) {
@@ -105,8 +105,8 @@ function doPost(event) {
   const invalid = () => reply({ ok: false, error: 'Invalid request' });
   let lock;
   try {
-    const body = event?.postData?.contents;
-    if (typeof body !== 'string' || body.length > 1_000_000) return invalid();
+    const body = event && event.postData ? event.postData.contents : undefined;
+    if (typeof body !== 'string' || body.length > 1000000) return invalid();
     const request = JSON.parse(body);
     if (!request || typeof request !== 'object' || Array.isArray(request)) return invalid();
     const properties = PropertiesService.getScriptProperties();
@@ -123,7 +123,8 @@ function doPost(event) {
     lock.waitLock(10000);
     const container = properties.getProperty('HABIT_SYNC_CONTAINER');
     const workbook = container ? SpreadsheetApp.openById(container) : SpreadsheetApp.getActiveSpreadsheet();
-    const tab = workbook.getSheetByName('Records') ?? workbook.insertSheet('Records');
+    const existingTab = workbook.getSheetByName('Records');
+    const tab = existingTab ? existingTab : workbook.insertSheet('Records');
     const width = HABIT_SYNC_COLUMNS.length;
     if (tab.getLastRow() === 0) tab.getRange(1, 1, 1, width).setValues([HABIT_SYNC_COLUMNS]);
     const lastRow = tab.getLastRow();
@@ -146,7 +147,7 @@ function doPost(event) {
       const key = keyOf(record);
       const existing = stored.get(key);
       if (existing && habitSyncVersion(record) <= habitSyncVersion(existing.record)) continue;
-      const row = existing?.row ?? lastRow + additions.length + 1;
+      const row = existing && existing.row != null ? existing.row : lastRow + additions.length + 1;
       stored.set(key, { record, row });
       if (row > lastRow) additions[row - lastRow - 1] = habitSyncRow(record);
       else replacements.set(row, habitSyncRow(record));
@@ -164,6 +165,6 @@ function doPost(event) {
   } catch {
     return invalid();
   } finally {
-    if (lock?.hasLock()) lock.releaseLock();
+    if (lock && lock.hasLock()) lock.releaseLock();
   }
 }
