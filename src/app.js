@@ -1,10 +1,12 @@
-import { parseBackup, serializeBackup } from './backup.js';
+import { parseBackup, restoreBackup, serializeBackup } from './backup.js';
 import { archiveCategory, CategoryError, categoryDetails, categoryPalette, saveCategory, selectableCategories } from './categories.js';
 import { changeLog, dateKey, habitProgress, isActiveHabit, overallProgress, stages, todayKey } from './habits.js';
 import { shiftMonth } from './month.js';
 import { renderMonth } from './month-view.js';
 import { createEmptyState, defaultIdentity } from './state.js';
 import { archiveHabit, saveHabit, saveIdentity } from './setup.js';
+import { createSync, syncSettingsKey } from './sync.js';
+import { mountSync } from './sync-view.js';
 import { openStore } from './storage.js';
 import { localDate, localTime, localZone } from './sun.js';
 import { modes, resolveTheme, themeKey } from './theme.js';
@@ -31,6 +33,7 @@ let renderedDate;
 let timer;
 let store;
 let state;
+let sync;
 let pending = Promise.resolve();
 
 function legacyTheme() {
@@ -74,7 +77,14 @@ function updateState(change, afterSave, onError) {
   pending = pending.then(async () => {
     if (!store) return;
     try {
-      state = await store.update(change);
+      let changed = false;
+      state = await store.update((current) => {
+        const next = change(current);
+        changed = next.habits !== current.habits || next.logs !== current.logs ||
+          next.customCategories !== current.customCategories || next.identity !== current.identity;
+        return next;
+      });
+      if (changed) sync?.changed();
       storageStatus.hidden = true;
       afterSave();
     } catch (error) {
@@ -146,7 +156,7 @@ function goodRow(row, habit, today, burst) {
 
 function weedRow(row, habit, today) {
   const count = state.logs.filter((log) =>
-    log.habitId === habit.id && log.date === today && log.kind === 'noted').length;
+    !log.deletedAt && log.habitId === habit.id && log.date === today && log.kind === 'noted').length;
   row.classList.add('weed-row');
   fillRow(row, habit.name, `Noted · ${count} ${count === 1 ? 'time' : 'times'}`, 'weed');
   const controls = document.createElement('div');
@@ -465,8 +475,12 @@ form.addEventListener('submit', (event) => {
   };
   const line = identity.value;
   const editingId = editingHabit?.id ?? null;
+  const identityEdited = line.trim() !== state.settings.identityLine;
   const id = editingId ?? crypto.randomUUID();
-  commitSetup((current) => saveIdentity(saveHabit(current, draft, new Date(), id, editingId), line));
+  commitSetup((current) => {
+    const next = saveHabit(current, draft, new Date(), id, editingId);
+    return identityEdited ? saveIdentity(next, line) : next;
+  });
 });
 
 archiveButton.addEventListener('click', () => {
@@ -494,7 +508,7 @@ welcomeForm.addEventListener('submit', async (event) => {
   for (const button of buttons) button.disabled = true;
   await updateState((current) => {
     if (!current.settings.firstRunPending) return current;
-    const next = saveIdentity(current, line);
+    const next = line === current.settings.identityLine ? current : saveIdentity(current, line);
     return { ...next, settings: { ...next.settings, firstRunPending: false } };
   }, () => {
     renderToday(dateElement.dateTime);
@@ -544,14 +558,11 @@ backupFile.addEventListener('change', async () => {
       backupStatus.textContent = 'Choose a valid Habit Tracker version 1 JSON backup.';
       return;
     }
-    if (!window.confirm('Replace the settings, categories, habits, and logs on this device with this backup?')) {
+    if (!window.confirm('Restore this backup? If sync is connected, these habit changes will sync to your other devices.')) {
       backupStatus.textContent = 'Import canceled.';
       return;
     }
-    await updateState(() => ({
-      ...backup,
-      settings: { ...backup.settings, firstRunPending: false },
-    }), () => {
+    await updateState((current) => restoreBackup(current, backup, new Date()), () => {
       refreshSky();
       renderToday(dateElement.dateTime);
       refreshMonth();
@@ -576,6 +587,43 @@ try {
   } else {
     showView('today');
   }
+  sync = createSync({
+    read: () => pending.then(() => store.update((current) => current)),
+    merge: (change) => {
+      const task = pending.then(async () => {
+        const previousIdentity = state.settings.identityLine;
+        let changed = false;
+        state = await store.update((current) => {
+          const next = change(current);
+          changed = next !== current;
+          return next;
+        });
+        if (changed) {
+          if (identity.value === previousIdentity) identity.value = state.settings.identityLine;
+          if (welcomeForm.elements.identity.value === previousIdentity)
+            welcomeForm.elements.identity.value = state.settings.identityLine;
+          if (!document.querySelector('#new').hidden) {
+            renderCategories(form.elements.category.value);
+            refreshPreview();
+          }
+          renderToday(dateElement.dateTime);
+          refreshMonth();
+        }
+        return state;
+      });
+      pending = task.catch(() => {});
+      return task;
+    },
+  });
+  mountSync(sync);
+  window.addEventListener('online', () => sync.syncNow());
+  window.addEventListener('storage', (event) => {
+    if (event.key === syncSettingsKey || event.key === null) sync.storageChanged();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) sync.syncNow();
+  });
+  sync.syncNow();
 } catch {
   storageStatus.textContent = 'Could not open habit storage. Reload to try again.';
   storageStatus.hidden = false;

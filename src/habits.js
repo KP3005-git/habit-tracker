@@ -1,3 +1,4 @@
+import { nextTimestamp } from './record-time.js';
 import { localDate } from './sun.js';
 
 const day = 86_400_000;
@@ -24,7 +25,7 @@ function streaks(dates, today) {
 }
 
 export function habitProgress(habit, logs, today) {
-  const dates = logs.filter((log) => log.habitId === habit.id && log.kind === 'done')
+  const dates = logs.filter((log) => !log.deletedAt && log.habitId === habit.id && log.kind === 'done')
     .map((log) => log.date);
   const { current, best } = streaks(dates, today);
   const done = dates.includes(today);
@@ -35,7 +36,7 @@ export function habitProgress(habit, logs, today) {
 }
 
 export function overallProgress(logs, today) {
-  const done = logs.filter((log) => log.kind === 'done' && log.date <= today);
+  const done = logs.filter((log) => !log.deletedAt && log.kind === 'done' && log.date <= today);
   const xp = done.length * xpPerDone;
   return {
     xp,
@@ -46,7 +47,7 @@ export function overallProgress(logs, today) {
 }
 
 export function isActiveHabit(habit, date) {
-  return habit.createdOn <= date && (habit.archivedOn === null || date < habit.archivedOn);
+  return !habit.deletedAt && habit.createdOn <= date && (habit.archivedOn === null || date < habit.archivedOn);
 }
 
 export function changeLog(state, habitId, action, now, id) {
@@ -57,12 +58,20 @@ export function changeLog(state, habitId, action, now, id) {
   }
   const kind = habit.type === 'good' ? 'done' : 'noted';
   if (kind === 'done' ? action !== 'done' : !['note', 'undo'].includes(action)) return state;
-  const index = state.logs.findLastIndex((log) =>
-    log.habitId === habitId && log.date === date && log.kind === kind);
+  let index = -1;
+  for (const [position, log] of state.logs.entries()) {
+    if (log.deletedAt || log.habitId !== habitId || log.date !== date || log.kind !== kind) continue;
+    if (index < 0 || Date.parse(log.loggedAt) >= Date.parse(state.logs[index].loggedAt)) index = position;
+  }
   if (kind === 'noted' && action === 'undo' && index === -1) return state;
   const remove = kind === 'done' ? index !== -1 : action === 'undo';
-  const logs = remove
-    ? state.logs.filter((_, position) => position !== index)
-    : [...state.logs, { id, habitId, date, kind, loggedAt: now.toISOString() }];
+  const logs = [...state.logs];
+  if (remove) {
+    const updatedAt = nextTimestamp(now, logs[index]);
+    logs[index] = { ...logs[index], updatedAt, deletedAt: updatedAt };
+  } else {
+    const loggedAt = now.toISOString();
+    logs.push({ id, habitId, date, kind, loggedAt, updatedAt: loggedAt });
+  }
   return { ...state, logs };
 }

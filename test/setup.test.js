@@ -17,7 +17,7 @@ test('create a trimmed good habit on the Fort Wayne date with no logs', () => {
   const next = add();
   assert.deepEqual(next.habits.at(-1), {
     id: 'new', name: 'Write a sentence', type: 'good', category: 'learning',
-    schedule: 'daily', createdOn: '2026-12-01', archivedOn: null,
+    schedule: 'daily', createdOn: '2026-12-01', archivedOn: null, updatedAt: now.toISOString(),
   });
   assert.equal(next.schemaVersion, 1);
   assert.equal(next.logs, seeded.logs);
@@ -42,16 +42,17 @@ test('require a known category for good habits', () => {
 });
 
 test('save the identity line without changing other settings or habits', () => {
-  const next = saveIdentity(seeded, '  I show up every day.  ');
+  const next = saveIdentity(seeded, '  I show up every day.  ', now);
   assert.deepEqual(next.settings, { ...seeded.settings, identityLine: 'I show up every day.' });
   assert.equal(next.habits, seeded.habits);
+  assert.equal(next.identity.updatedAt, now.toISOString());
 });
 
 test('edit name, category and type while retaining the habit ID and its past marks', () => {
   const original = seeded.habits.find((habit) => habit.id === 'read');
   const renamed = saveHabit(seeded, { ...draft, category: 'health' }, now, 'unused', original.id);
   assert.deepEqual(renamed.habits.find((habit) => habit.id === original.id), {
-    ...original, name: 'Write a sentence', category: 'health',
+    ...original, name: 'Write a sentence', category: 'health', updatedAt: now.toISOString(),
   });
   const weed = saveHabit(renamed, { ...draft, type: 'weed' }, now, 'unused', original.id);
   assert.equal(weed.habits.length, seeded.habits.length);

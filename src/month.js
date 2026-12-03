@@ -28,9 +28,9 @@ export function monthWeeks(month, state, today) {
   const habitsById = new Map(habits.map((habit) => [habit.id, habit]));
   const marksByDate = new Map();
   for (const log of logs) {
-    if (log.date < start || log.date >= end) continue;
+    if (log.deletedAt || log.date < start || log.date >= end) continue;
     const habit = habitsById.get(log.habitId);
-    if (!habit || (habit.archivedOn && log.date > habit.archivedOn)) continue;
+    if (!habit || habit.deletedAt || (habit.archivedOn && log.date > habit.archivedOn)) continue;
     const mark = log.kind === 'noted' ? 'weed' : log.category ?? habit.category ?? 'other';
     if (!marksByDate.has(log.date)) marksByDate.set(log.date, new Set());
     marksByDate.get(log.date).add(mark);

@@ -10,7 +10,7 @@ npm run build
 npm start
 ```
 
-The live app is at [https://kp3005-git.github.io/habit-tracker/](https://kp3005-git.github.io/habit-tracker/). Habits, settings, and logs stay in the browser on your device. Under **New → Backup**, use **Export JSON** to save a copy and **Import JSON** to restore it. Import replaces the current garden after you confirm.
+The live app is at [https://kp3005-git.github.io/habit-tracker/](https://kp3005-git.github.io/habit-tracker/). Habits and logs are saved in your browser first. To sync across devices, follow the [private Google Sheet setup](docs/SYNC.md). Under **New → Backup**, use **Export JSON** to save a copy and **Import JSON** to restore it. Import replaces the current garden after you confirm.
 
 To install on an iPhone: open that link in Safari, tap Share, then **Add to Home Screen**. On Android, open it in Chrome and use **Install app** or **Add to Home Screen**. After the first load, the app works offline.
 

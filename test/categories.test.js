@@ -11,7 +11,7 @@ const today = todayKey(now);
 const olderState = seedState(now);
 delete olderState.customCategories;
 const draft = { name: '  Creative   work  ', color: categoryPalette[1].color };
-const create = () => saveCategory(olderState, draft, 'creative');
+const create = () => saveCategory(olderState, draft, 'creative', false, now);
 const habitDraft = { name: 'Sketch', type: 'good', category: 'creative' };
 const weeksFor = (state, month = '2026-12') => monthWeeks(month, state, today);
 
@@ -25,7 +25,7 @@ test('Fitness is unavailable in Setup and absent from the current seed and legen
 
 test('create a custom pebble on schema version 1 and use it for a habit, legend and mark', () => {
   const state = create();
-  const category = { id: 'creative', name: 'Creative work', color: draft.color, archivedOn: null };
+  const category = { id: 'creative', name: 'Creative work', color: draft.color, archivedOn: null, updatedAt: now.toISOString() };
   assert.equal(state.schemaVersion, 1);
   assert.deepEqual(state.customCategories, [category]);
   assert.deepEqual(selectableCategories(state).at(-1), category);
