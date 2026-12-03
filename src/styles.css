@@ -108,6 +108,31 @@ h1 { font-size: clamp(20px, 7vw, 29px); line-height: 1; letter-spacing: -.022em;
     inset 0 7px 9px -7px #fff, 0 5px 10px var(--shadow);
 }
 
+.quote-card {
+  position: relative;
+  margin: 6px 4px 0;
+  padding: 8px 13px;
+  border-radius: 16px;
+}
+.quote-text {
+  font: 16px / 1.22 var(--serif);
+  overflow-wrap: anywhere;
+}
+.quote-credit {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.quote-card button {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  touch-action: pan-y pinch-zoom;
+}
+
 .navigation:not([hidden]) {
   display: grid;
   grid-template-columns: 1.08fr 1fr 1fr;

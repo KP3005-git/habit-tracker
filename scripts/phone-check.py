@@ -37,6 +37,16 @@ def assert_layout(page):
     assert all(size["scroll"] <= size["client"] for size in sizes), sizes
 
 
+def assert_quote_card(page):
+    card = page.locator(".quote-card")
+    expect(card).to_be_in_viewport()
+    expect(card.locator(".quote-credit")).to_have_text("— James Clear, Atomic Habits")
+    assert card.locator(".quote-text").inner_text().strip()
+    bounds = card.bounding_box()
+    assert 0 <= bounds["x"] and bounds["x"] + bounds["width"] <= 390, bounds
+    assert card.evaluate("(card) => card.scrollWidth <= card.clientWidth")
+
+
 # Fort Wayne local noon and 9 PM on Dec 1.
 day_time = datetime(2026, 12, 1, 17, tzinfo=timezone.utc)
 night_time = datetime(2026, 12, 2, 2, tzinfo=timezone.utc)
@@ -69,7 +79,7 @@ def screenshot(page, name):
 
 
 def check_fresh_start(browser, url, theme, date, capture):
-    with browser.new_context(**phone, service_workers="block") as context:
+    with browser.new_context(**phone, service_workers="block", reduced_motion="reduce") as context:
         context.route("**/*", local_network)
         page = context.new_page()
         errors = record_errors(page)
@@ -77,6 +87,7 @@ def check_fresh_start(browser, url, theme, date, capture):
         page.goto(url, wait_until="networkidle")
         welcome = page.get_by_role("heading", name="Welcome to your garden")
         expect(welcome).to_be_visible()
+        expect(page.locator(".quote-card")).to_be_hidden()
         expect(page.get_by_role("navigation", name="Habit Tracker views")).to_be_hidden()
         expect(page.locator("html")).to_have_attribute("data-theme", theme)
         expect(page.locator("html")).to_have_attribute("data-theme-mode", "auto")
@@ -91,10 +102,12 @@ def check_fresh_start(browser, url, theme, date, capture):
         expect(page.get_by_text("No weeds noted today.")).to_be_visible()
         expect(page.locator("#weed-list .habit-row, #habit-list .habit-row")).to_have_count(0)
         assert_layout(page)
+        assert_quote_card(page)
         if capture:
-            screenshot(page, f"empty-today-{theme}")
+            screenshot(page, f"quotes-empty-today-{theme}")
 
         page.get_by_role("button", name="Month", exact=True).click()
+        expect(page.locator(".quote-card")).to_be_hidden()
         expect(page.locator("#month-title")).to_have_text("December 2026")
         expect(page.locator("#month tbody [data-mark]")).to_have_count(0)
         expect(page.locator(".garden-legend li")).to_have_text(["Health", "Learning", "Mindfulness", "Weeds"])
@@ -109,6 +122,7 @@ def check_fresh_start(browser, url, theme, date, capture):
         expect(welcome).to_be_hidden()
         page.get_by_role("button", name="Add a habit", exact=True).click()
         expect(page.get_by_role("heading", name="New habit")).to_be_visible()
+        expect(page.locator(".quote-card")).to_be_hidden()
 
         export_button = page.get_by_role("button", name="Export JSON")
         status = page.locator("#backup-status")
@@ -260,7 +274,7 @@ with sync_playwright() as playwright:
             check_fresh_start(browser, base + mount, theme, date, mount == "/habit-tracker/")
             check_sync(browser, base + mount, theme, date, mount == "/habit-tracker/")
         check_first_habit(browser, base + mount)
-        with browser.new_context(**phone, service_workers="block") as context:
+        with browser.new_context(**phone, service_workers="block", reduced_motion="reduce") as context:
             context.route("**/*", local_network)
             page = context.new_page()
             errors = record_errors(page)
@@ -294,9 +308,9 @@ with sync_playwright() as playwright:
                 expect(root).to_have_attribute("data-theme", theme)
                 expect(root).to_have_attribute("data-theme-mode", "auto")
                 assert_layout(page)
-                if args.screenshots and mount == "/habit-tracker/":
-                    args.screenshots.mkdir(parents=True, exist_ok=True)
-                    page.screenshot(path=args.screenshots / f"daily-phase2-{theme}-390.png", full_page=True)
+                assert_quote_card(page)
+                if mount == "/habit-tracker/":
+                    screenshot(page, f"quotes-today-{theme}")
 
                 month_tab.click()
                 expect(month_tab).to_have_attribute("aria-current", "page")
@@ -549,6 +563,7 @@ with sync_playwright() as playwright:
             context.set_offline(True)
             response = page.reload()
             assert response and response.from_service_worker
+            assert_quote_card(page)
             expect(page.get_by_text("Late-night scroll")).to_be_visible()
             note = page.get_by_role("button", name="Note Late-night scroll", exact=True)
             note.click()
@@ -559,7 +574,7 @@ with sync_playwright() as playwright:
             expect(page.locator('.garden-day[aria-current="date"] [data-mark="weed"]')).to_be_visible()
             assert_layout(page)
 
-        print(f"{mount} passed at 390px in auto day/night and both overrides, with first-run, empty views, JSON backup, mocked sync, custom category creation, rename and archive, offline reload, and installability.")
+        print(f"{mount} passed at 390px in auto day/night and both overrides, with first-run, empty views, Today quotes, JSON backup, mocked sync, custom category creation, rename and archive, offline reload, and installability.")
 
     with browser.new_context(**phone, service_workers="block") as context:
         context.route("**/*", local_network)
