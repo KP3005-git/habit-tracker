@@ -1,3 +1,4 @@
+import { createEmptyState } from './state.js';
 import { shiftDate, todayKey } from './habits.js';
 import { localTime } from './sun.js';
 
@@ -24,15 +25,6 @@ export function seedState(now, theme = 'auto') {
     }
   }
 
-  return {
-    schemaVersion: 1,
-    settings: {
-      identityLine: 'I am the type of person who shows up.',
-      theme,
-      location: { latitude: 41.0793, longitude: -85.1394 },
-    },
-    customCategories: [],
-    habits,
-    logs,
-  };
+  const { settings, ...empty } = createEmptyState(theme);
+  return { ...empty, settings: { ...settings, firstRunPending: false }, habits, logs };
 }

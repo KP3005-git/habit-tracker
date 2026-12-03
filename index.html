@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#3B8F46">
+  <meta name="apple-mobile-web-app-title" content="Habit Tracker">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <title>Habit Tracker</title>
@@ -29,13 +30,25 @@
         <time class="today-date"></time>
       </div>
     </header>
-    <nav class="navigation" aria-label="Habit Tracker views">
+    <nav class="navigation" aria-label="Habit Tracker views" hidden>
       <button type="button" class="glass" data-view="today" aria-current="page">Today</button>
       <button type="button" class="glass" data-view="month">Month</button>
       <button type="button" class="glass" data-view="new">New</button>
     </nav>
     <main>
-      <div id="today">
+      <section id="welcome" class="glass setup-panel welcome" aria-labelledby="welcome-title" hidden>
+        <h2 id="welcome-title">Welcome to your garden</h2>
+        <p>Start with one small habit you want to show up for.</p>
+        <form id="welcome-form">
+          <label for="welcome-identity">Identity line <span>(optional)</span></label>
+          <input id="welcome-identity" name="identity" type="text">
+          <div class="category-actions">
+            <button class="setup-save" type="submit" value="add">Add my first habit</button>
+            <button class="setup-secondary" type="submit" value="skip">Continue to Today</button>
+          </div>
+        </form>
+      </section>
+      <div id="today" hidden>
         <section class="glass identity" aria-label="Identity">
           <div class="identity-label">Identity</div>
           <p id="identity-line"></p>
@@ -48,11 +61,16 @@
         <section class="habits" aria-labelledby="habits-heading">
           <h2 id="habits-heading">Today’s habits</h2>
           <ul id="habit-list"></ul>
+          <div id="empty-habits" class="glass setup-panel empty-habits" hidden>
+            <p>Start with one small habit you can show up for today.</p>
+            <button id="add-habit" class="setup-save" type="button">Add a habit</button>
+          </div>
         </section>
         <section class="weeds" aria-labelledby="weeds-heading">
           <h2 id="weeds-heading">Weeds noted</h2>
           <p class="weeds-caption">Logged, not judged</p>
           <div id="weed-list"></div>
+          <p id="empty-weeds" class="glass setup-panel" hidden>No weeds noted today.</p>
         </section>
       </div>
       <section id="month" aria-labelledby="month-title" hidden>
@@ -117,6 +135,16 @@
           <button class="setup-save" type="submit">Save habit</button>
           <button class="glass setup-archive" type="button" hidden>Archive habit</button>
         </form>
+        <section class="glass setup-panel backup-panel" aria-labelledby="backup-title">
+          <h3 id="backup-title">Backup</h3>
+          <p>Save a copy of this garden or restore it from a JSON file.</p>
+          <div class="category-actions">
+            <button class="setup-secondary" id="export-backup" type="button">Export JSON</button>
+            <button class="setup-secondary" id="import-backup" type="button">Import JSON</button>
+            <input id="backup-file" type="file" accept=".json,application/json" hidden>
+          </div>
+          <p id="backup-status" role="status"></p>
+        </section>
       </section>
       <p id="storage-status" role="status" hidden></p>
     </main>

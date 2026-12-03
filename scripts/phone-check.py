@@ -1,5 +1,6 @@
 """Check the built shell at phone width and optionally capture screenshots."""
 import argparse
+import json
 from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -36,17 +37,157 @@ def assert_layout(page):
     assert all(size["scroll"] <= size["client"] for size in sizes), sizes
 
 
+# Fort Wayne local noon and 9 PM on Dec 1.
+day_time = datetime(2026, 12, 1, 17, tzinfo=timezone.utc)
+night_time = datetime(2026, 12, 2, 2, tzinfo=timezone.utc)
+
+
+def record_errors(page):
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.on("console", lambda message: errors.append(message.text) if message.type == "error" else None)
+    page.on("response", lambda response: errors.append(response.url) if response.status >= 400 else None)
+    return errors
+
+
+def load_demo(page):
+    page.evaluate("""async () => {
+        const { seedState } = await import('./src/seed.js');
+        const { openStore } = await import('./src/storage.js');
+        const store = await openStore();
+        const demo = seedState(new Date());
+        delete demo.settings.firstRunPending;
+        await store.update(() => demo);
+    }""")
+    page.reload(wait_until="networkidle")
+
+
+def screenshot(page, name):
+    if args.screenshots:
+        args.screenshots.mkdir(parents=True, exist_ok=True)
+        page.screenshot(path=args.screenshots / f"{name}-390.png", full_page=True)
+
+
+def check_fresh_start(browser, url, theme, date, capture):
+    with browser.new_context(**phone, service_workers="block") as context:
+        context.route("**/*", local_network)
+        page = context.new_page()
+        errors = record_errors(page)
+        page.clock.set_fixed_time(date)
+        page.goto(url, wait_until="networkidle")
+        welcome = page.get_by_role("heading", name="Welcome to your garden")
+        expect(welcome).to_be_visible()
+        expect(page.get_by_role("navigation", name="Habit Tracker views")).to_be_hidden()
+        expect(page.locator("html")).to_have_attribute("data-theme", theme)
+        expect(page.locator("html")).to_have_attribute("data-theme-mode", "auto")
+        expect(page.get_by_role("textbox", name="Identity line")).to_have_value(
+            "I am the type of person who shows up."
+        )
+        assert_layout(page)
+        if capture:
+            screenshot(page, f"first-run-{theme}")
+        page.get_by_role("button", name="Continue to Today").click()
+        expect(welcome).to_be_hidden()
+        expect(page.get_by_text("No weeds noted today.")).to_be_visible()
+        expect(page.locator("#weed-list .habit-row, #habit-list .habit-row")).to_have_count(0)
+        assert_layout(page)
+        if capture:
+            screenshot(page, f"empty-today-{theme}")
+
+        page.get_by_role("button", name="Month", exact=True).click()
+        expect(page.locator("#month-title")).to_have_text("December 2026")
+        expect(page.locator("#month tbody [data-mark]")).to_have_count(0)
+        expect(page.locator(".garden-legend li")).to_have_text(["Health", "Learning", "Mindfulness", "Weeds"])
+        assert_layout(page)
+        if capture:
+            screenshot(page, f"empty-month-{theme}")
+        page.get_by_role("button", name="Previous month").click()
+        expect(page.locator("#month-title")).to_have_text("November 2026")
+        expect(page.locator("#month tbody [data-mark]")).to_have_count(0)
+        page.reload()
+        expect(page.get_by_role("button", name="Add a habit", exact=True)).to_be_visible()
+        expect(welcome).to_be_hidden()
+        page.get_by_role("button", name="Add a habit", exact=True).click()
+        expect(page.get_by_role("heading", name="New habit")).to_be_visible()
+
+        export_button = page.get_by_role("button", name="Export JSON")
+        status = page.locator("#backup-status")
+        if capture and theme == "day":
+            export_button.scroll_into_view_if_needed()
+            screenshot(page, "backup-day")
+        with page.expect_download() as downloaded:
+            export_button.click()
+        download = downloaded.value
+        assert download.suggested_filename == "habit-tracker-2026-12-01.json"
+        with download.path().open() as backup_file:
+            backup = json.load(backup_file)
+        assert backup["schemaVersion"] == 1
+        assert backup["habits"] == backup["logs"] == backup["customCategories"] == []
+
+        def import_file(content):
+            with page.expect_file_chooser() as chooser:
+                page.get_by_role("button", name="Import JSON").click()
+            chooser.value.set_files({
+                "name": "backup.json", "mimeType": "application/json", "buffer": json.dumps(content).encode(),
+            })
+
+        import_file({"schemaVersion": 2})
+        expect(status).to_contain_text("Choose a valid")
+        backup["settings"]["identityLine"] = "I make time to read."
+        backup["habits"] = [{
+            "id": "read", "name": "Read one page", "type": "good", "category": "learning",
+            "createdOn": "2026-12-01", "archivedOn": None, "schedule": "daily",
+        }]
+        backup["logs"] = [{
+            "id": "completion", "habitId": "read", "date": "2026-12-01",
+            "kind": "done", "loggedAt": "2026-12-01T17:00:00.000Z",
+        }]
+        page.once("dialog", lambda dialog: dialog.dismiss())
+        import_file(backup)
+        expect(status).to_have_text("Import canceled.")
+        expect(page.locator("#setup-identity")).to_have_value("I am the type of person who shows up.")
+        page.once("dialog", lambda dialog: dialog.accept())
+        import_file(backup)
+        expect(status).to_have_text("Backup restored.")
+        expect(page.locator("#setup-identity")).to_have_value("I make time to read.")
+        page.reload()
+        expect(page.locator("#identity-line")).to_have_text("I make time to read.")
+        expect(page.get_by_role("button", name="Complete Read one page")).to_have_attribute("aria-pressed", "true")
+        assert not errors, errors
+
+
+def check_first_habit(browser, url):
+    with browser.new_context(**phone, service_workers="block") as context:
+        context.route("**/*", local_network)
+        page = context.new_page()
+        errors = record_errors(page)
+        page.clock.set_fixed_time(day_time)
+        page.goto(url)
+        page.locator("#welcome-identity").fill("I make time to read.")
+        page.get_by_role("button", name="Add my first habit").click()
+        expect(page.locator("#setup-identity")).to_have_value("I make time to read.")
+        page.get_by_role("textbox", name="Habit name").fill("Read one page")
+        page.get_by_role("radio", name="Learning").check()
+        page.get_by_role("button", name="Save habit").click()
+        expect(page.get_by_role("button", name="Today", exact=True)).to_have_attribute("aria-current", "page")
+        expect(page.locator("#identity-line")).to_have_text("I make time to read.")
+        expect(page.locator("#habit-list .habit-row")).to_have_count(1)
+        expect(page.get_by_role("button", name="Complete Read one page")).to_be_visible()
+        assert_layout(page)
+        assert not errors, errors
+
+
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=chrome if chrome.exists() else None)
     base = args.url.rstrip("/")
     for mount in ("/", "/habit-tracker/"):
+        for theme, date in (("day", day_time), ("night", night_time)):
+            check_fresh_start(browser, base + mount, theme, date, mount == "/habit-tracker/")
+        check_first_habit(browser, base + mount)
         with browser.new_context(**phone, service_workers="block") as context:
             context.route("**/*", local_network)
             page = context.new_page()
-            errors = []
-            page.on("pageerror", lambda error: errors.append(str(error)))
-            page.on("console", lambda message: errors.append(message.text) if message.type == "error" else None)
-            page.on("response", lambda response: errors.append(response.url) if response.status >= 400 else None)
+            errors = record_errors(page)
             root = page.locator("html")
             month_tab = page.get_by_role("button", name="Month", exact=True)
             today_tab = page.get_by_role("button", name="Today", exact=True)
@@ -60,12 +201,11 @@ with sync_playwright() as playwright:
             first_day = page.locator('[data-date="2026-12-01"]')
             legend = page.locator(".garden-legend")
             theme_button = page.get_by_role("button", name="Theme:", exact=False)
-            # Fort Wayne local noon Dec 1 and 9 PM Dec 1, respectively.
-            day_time = datetime(2026, 12, 1, 17, tzinfo=timezone.utc)
-            night_time = datetime(2026, 12, 2, 2, tzinfo=timezone.utc)
             for theme, date in (("day", day_time), ("night", night_time)):
                 page.clock.set_fixed_time(date)
                 page.goto(base + mount, wait_until="networkidle")
+                if theme == "day":
+                    load_demo(page)
                 expect(page.get_by_text("Late-night scroll")).to_be_visible()
                 expect(page.get_by_role("button", name="Complete Morning walk")).to_have_count(0)
                 expect(page.get_by_text("Health · Sapling · 8-day streak")).to_be_visible()
@@ -323,7 +463,9 @@ with sync_playwright() as playwright:
         ) as context:
             context.route("**/*", local_network)
             page = context.new_page()
+            page.clock.set_fixed_time(day_time)
             page.goto(base + mount)
+            load_demo(page)
             page.wait_for_function("Boolean(navigator.serviceWorker.controller)")
             devtools = context.new_cdp_session(page)
             installability = devtools.send("Page.getInstallabilityErrors")
@@ -341,7 +483,7 @@ with sync_playwright() as playwright:
             expect(page.locator('.garden-day[aria-current="date"] [data-mark="weed"]')).to_be_visible()
             assert_layout(page)
 
-        print(f"{mount} passed at 390px in auto day/night and both overrides, with custom category creation, rename and archive, offline reload, and installability.")
+        print(f"{mount} passed at 390px in auto day/night and both overrides, with first-run, empty views, JSON backup, custom category creation, rename and archive, offline reload, and installability.")
 
     with browser.new_context(**phone, service_workers="block") as context:
         context.route("**/*", local_network)
@@ -349,6 +491,8 @@ with sync_playwright() as playwright:
         page = context.new_page()
         page.clock.set_fixed_time(day_time)
         page.goto(base + "/habit-tracker/")
+        expect(page.get_by_role("heading", name="Welcome to your garden")).to_be_visible()
+        load_demo(page)
         page.get_by_role("button", name="Complete Drink water").click()
         expect(page.get_by_text("Health · Sapling · 9-day streak")).to_be_visible()
         page.reload()
