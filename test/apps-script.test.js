@@ -195,3 +195,48 @@ test('devices exchange independent entries and permanently reconcile duplicate c
   assert.equal(sync(a), a);
   assert.equal(sync(b), b);
 });
+
+function codeWithoutCommentsOrStrings(source) {
+  let output = '';
+  for (let i = 0; i < source.length; ) {
+    const next = source.slice(i, i + 2);
+    if (next === '//') {
+      const end = source.indexOf('\n', i);
+      output += end === -1 ? '' : '\n';
+      i = end === -1 ? source.length : end;
+      continue;
+    }
+    if (next === '/*') {
+      const end = source.indexOf('*/', i + 2);
+      if (end === -1) break;
+      output += source.slice(i, end + 2).replace(/[^\n]/g, ' ');
+      i = end + 2;
+      continue;
+    }
+    const quote = source[i];
+    if (quote === "'" || quote === '"' || quote === '`') {
+      output += ' ';
+      i += 1;
+      while (i < source.length && source[i] !== quote) {
+        if (source[i] === '\\') i += 1;
+        i += 1;
+      }
+      i += 1;
+      continue;
+    }
+    output += source[i];
+    i += 1;
+  }
+  return output;
+}
+
+test('Code.gs uses only Apps Script-safe syntax (no numeric separators, ??, or ?.)', async () => {
+  const code = codeWithoutCommentsOrStrings(script);
+  assert.equal(code.match(/\d_\d/g), null);
+  assert.equal(code.match(/\?\?/g), null);
+  assert.equal(code.match(/\?\./g), null);
+  assert.equal(code.match(/\?\?=|\|\|=|&&=/g), null);
+
+  const acorn = await import('../scripts/vendor/acorn.mjs');
+  acorn.parse(script, { ecmaVersion: 2019, sourceType: 'script' });
+});
