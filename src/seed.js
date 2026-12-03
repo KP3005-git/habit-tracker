@@ -4,7 +4,6 @@ import { localTime } from './sun.js';
 export function seedState(now, theme = 'auto') {
   const today = todayKey(now);
   const examples = [
-    { id: 'walk', name: 'Morning walk', category: 'fitness', offsets: [-13, 0] },
     { id: 'water', name: 'Drink water', category: 'health', offsets: [-8, -1] },
     { id: 'read', name: 'Read 10 pages', category: 'learning', offsets: [-21, -1] },
     { id: 'breath', name: 'Five-min breath', category: 'mindfulness', offsets: [-3, -2] },
@@ -32,6 +31,7 @@ export function seedState(now, theme = 'auto') {
       theme,
       location: { latitude: 41.0793, longitude: -85.1394 },
     },
+    customCategories: [],
     habits,
     logs,
   };

@@ -54,7 +54,6 @@
           <p class="weeds-caption">Logged, not judged</p>
           <div id="weed-list"></div>
         </section>
-        <p id="storage-status" role="status" hidden></p>
       </div>
       <section id="month" aria-labelledby="month-title" hidden>
         <div class="month-heading">
@@ -79,12 +78,66 @@
         </table>
         <ul class="garden-legend" aria-label="Garden legend"></ul>
       </section>
-      <section class="glass placeholder" id="new" hidden>
-        <h2>New</h2>
-        <p>Coming in a later phase.</p>
+      <section id="new" aria-labelledby="setup-title" hidden>
+        <h2 id="setup-title" tabindex="-1">New habit</h2>
+        <form id="habit-form">
+          <div class="glass setup-panel">
+            <div class="identity-controls">
+              <label for="setup-identity">Identity line</label>
+              <button class="setup-secondary" type="button" id="save-identity">Save identity</button>
+            </div>
+            <input id="setup-identity" name="identity" type="text">
+            <p id="identity-status" role="status" hidden></p>
+          </div>
+          <div class="glass setup-panel">
+            <label for="setup-name">Habit name</label>
+            <input id="setup-name" name="habitName" type="text" required>
+          </div>
+          <div class="glass setup-panel">
+            <fieldset>
+              <legend>Habit type</legend>
+              <div class="setup-options">
+                <label class="setup-option" data-type="good"><input type="radio" name="type" value="good" checked>Good habit</label>
+                <label class="setup-option" data-type="weed"><input type="radio" name="type" value="weed">Bad habit</label>
+              </div>
+            </fieldset>
+          </div>
+          <div class="glass setup-panel" id="setup-categories">
+            <fieldset>
+              <legend>Category</legend>
+              <div class="setup-options" id="category-options"></div>
+              <p id="retained-category" hidden></p>
+              <button class="setup-secondary" id="edit-category" type="button" hidden>Edit category</button>
+            </fieldset>
+          </div>
+          <div class="glass setup-panel">
+            <h3>Preview</h3>
+            <div class="glass habit-row" id="setup-preview"></div>
+          </div>
+          <button class="setup-save" type="submit">Save habit</button>
+          <button class="glass setup-archive" type="button" hidden>Archive habit</button>
+        </form>
       </section>
+      <p id="storage-status" role="status" hidden></p>
     </main>
   </div>
+  <dialog class="glass setup-panel category-dialog" id="category-dialog" aria-labelledby="category-title">
+    <form id="category-form">
+      <h3 id="category-title">New category</h3>
+      <label for="category-name">Category name</label>
+      <input id="category-name" name="categoryName" type="text" maxlength="32" required autofocus>
+      <fieldset>
+        <legend>Color</legend>
+        <div class="setup-options" id="category-colors"></div>
+      </fieldset>
+      <p id="category-status" role="status" hidden></p>
+      <div class="category-actions">
+        <button class="setup-save" type="submit">Save category</button>
+        <button class="setup-secondary" type="button" id="cancel-category">Cancel</button>
+        <button class="setup-secondary" type="button" id="archive-category" hidden>Archive category</button>
+      </div>
+    </form>
+  </dialog>
   <svg class="garden-symbols" width="0" height="0" aria-hidden="true">
     <symbol id="garden-sprout" viewBox="0 0 20 20">
       <path d="M10 18c1-5 0-7-2-9m2 5c0-4 2-6 5-8" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/>

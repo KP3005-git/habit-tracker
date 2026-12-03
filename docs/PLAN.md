@@ -18,7 +18,7 @@ Kaelen, as a daily personal tool. Data stays on his device. It is not a social a
 - **Look:** `/workspace/habit-tracker-design/v6-glass/` — frosted pale sky glass over a light day sky and a deep night sky. Green sprout logo `#3B8F46`. Seed-to-tree habit icons. Garden-grid calendar. "Weeds noted" / "Logged, not judged." Keep it distinct from King Maker's dark navy glass: this is pale, milky, frosted sky glass.
 - **Palette and layout references:** v4 (day sky, calendar, setup) and v5-night (night sky, darker chrome). Daily already has glass mocks. Month and New reuse the same glass recipe over the v4 / v5 layouts when those screens are built.
 - **Themes:** day and night auto-switch at local sunrise and sunset for Fort Wayne, IN. A manual Auto / Day / Night override is included if it stays cheap.
-- **Separation:** no gym habit, no gym logging, no sync with King Maker. Gym streaks stay in King Maker issue #67. A Fitness category may exist for non-gym habits (walk, stretch, mobility). The "Morning lift" row in the design mocks is placeholder copy only and will not ship as a gym habit.
+- **Separation:** All fitness and gym habits, including walks, stretching, mobility, and workouts, stay in King Maker. This app has no fitness or gym tracking and no King Maker sync.
 - **Hosting:** installable offline-first PWA, same idea as his other apps. Do not publish the site live, buy domains or hosting, or sign up for paid services without Kaelen's explicit approval. No credentials, secrets, or private logs in the repo or on a public host.
 
 ## Locked design (v6-glass)
@@ -36,11 +36,11 @@ Kaelen, as a daily personal tool. Data stays on his device. It is not a social a
 
 ### Category colors
 
-- Fitness: coral `#E85D4C`
 - Health: river teal `#2B8F9A`
 - Learning: plum `#7B5EA7`
 - Mindfulness: clay rose `#C9848A`
 - Weeds: quiet stone `#A89880` — no red, no shame, no warning triangles
+- Custom categories use a preset palette of forest, blue, ochre, and berry that reads on the day and night sky glass.
 
 ### Navigation
 
@@ -85,23 +85,21 @@ From Page's notes on *Atomic Habits* (chapters 1–19 and early 20). Mapped in p
 9. **Bad habits serve a need.** Weeds are "Logged, not judged." No red, no shame streak. Noting a weed is honest, not a punishment. There is no "bad streak" counter that shames him.
 10. **Environment and commitment devices.** v1 keeps this light (the app is already the prepared space). Later we can add stacking cues and a simple reminder, if he wants one.
 
-Gym and lifting stay in King Maker. This app does not take over that system.
-
 ## Screens
 
 ### Today (Daily) — v1, starts in phase 1
 
 The home screen. Identity line, overall level / XP / streak cluster, "Today's habits" as tappable glass rows, then "Weeds noted" with the caption "Logged, not judged."
 
-In phase 1 this screen is visually complete against the v6-glass day and night mocks, with demo data (non-gym sample habits). Logging, streaks, and persistence land in phase 2; until then the checks can be local/demo only.
+In phase 1 this screen is visually complete against the v6-glass day and night mocks, with fictional sample habits. Logging, streaks, and persistence land in phase 2; until then the checks can be local/demo only.
 
 ### Month (Calendar) — v1, phase 3
 
-Garden-grid month, starting with the local month. Week rows, `S M T W T F S`. Each day is a small glass tile with the day number and tiny category-colored sprouts for completed good habits. Weeds are quieter stone marks. Today has a leaf-green ring. Legend under the grid. Empty days stay bare. Layout follows v4 / v5; materials follow the v6 glass recipe.
+Garden-grid month, starting with the local month. Week rows, `S M T W T F S`. Each day is a small glass tile with the day number and tiny category-colored sprouts for completed good habits. Weeds are quieter stone marks. Today has a leaf-green ring. The legend under the grid shows built-ins, active custom categories, and categories with marks in the visible month. Archived custom categories and legacy categories retain their labels and colors on existing marks. Empty days stay bare. Layout follows v4 / v5; materials follow the v6 glass recipe.
 
 ### New (Setup) — v1, phase 4
 
-Create or edit a habit. Identity line (global). Habit name. Type: Good habit or Bad habit (seed or weed). Category pebbles for good habits (Fitness, Health, Learning, Mindfulness). A preview row. "Save habit." Optional footer: "Sow a seed."
+Create or edit a habit. Identity line (global). Habit name. Type: Good habit or Bad habit (seed or weed). Category pebbles for good habits (Health, Learning, Mindfulness, and active custom categories). New category lets you name a category and choose a preset color. Select a custom pebble to edit its name or color or archive it. Archiving removes it from the choices for new habits while preserving existing habits and calendar marks. Built-ins stay available. Creating or renaming a category to Fitness or Gym is blocked regardless of case or surrounding whitespace. Setup explains that fitness lives in King Maker. A preview row. "Save habit." Optional footer: "Sow a seed."
 
 Later (not v1): habit-stacking cue, specific weekdays, reminders, archive / edit list.
 
@@ -119,10 +117,15 @@ All dates are `YYYY-MM-DD` in `America/Indiana/Indianapolis`. Use `null` for unk
 
 **Habit**
 
-- `id`, `name`, `type` (`good` | `weed`), `category` (`fitness` | `health` | `learning` | `mindfulness` or `null` for weeds)
+- `id`, `name`, `type` (`good` | `weed`), `category` (`health`, `learning`, `mindfulness`, a custom category ID, or `null` for weeds)
 - `createdOn`, `archivedOn` (nullable)
 - `schedule`: `daily` in v1
 - no gym fields, no foreign IDs into King Maker
+
+**Custom category**
+
+- `id`, `name`, `color` (from the preset palette), `archivedOn` (nullable local date)
+- Stored with habits and logs in the version 1 document. Older documents can omit `customCategories`. Renaming keeps the ID stable. Legacy fitness records keep their display label and color.
 
 **Log**
 
@@ -137,7 +140,7 @@ All dates are `YYYY-MM-DD` in `America/Indiana/Indianapolis`. Use `null` for unk
 - Total XP, level, and an overall "days shown up" streak if we keep the header cluster
 - Month grid marks from logs in that month
 
-v1 seed data in the repo, if any, is fictional demo habits only (no real personal logs, no gym habit).
+v1 seed data in the repo, if any, is fictional demo habits only (no real personal logs or fitness habits).
 
 ## Theme switching
 
@@ -179,16 +182,15 @@ PRs follow the repo `pr` skill and `.github/pull_request_template.md`: 390px pho
 - Reminders / notifications
 - Editing and archiving a fuller habit list
 - Tuning XP and level thresholds
-- Optional "Gym" mirror that only reads King Maker — not planned; do not add it
 - Live GitHub Pages (or another host) after his explicit OK
 - iOS widgets (needs a Mac and a signing decision; out of scope here)
 
 ## Build phases
 
-1. **PWA shell, Daily look, and theme** (this phase). Installable offline shell. Daily screen styled to the approved v6-glass day and night mocks, with non-gym demo data. Automatic Fort Wayne sunrise / sunset switching and a simple manual override. Month and New tabs may be placeholders. No full habit model, calendar, or setup flow.
-2. **Habits, logs, and streaks.** Persist habits and logs on device. One-tap done / undo and weed notes on Today. Compute streaks, stages, XP, and the wilting "never miss twice" state. Replace demo data with real local data (still no gym habit).
+1. **PWA shell, Daily look, and theme** (this phase). Installable offline shell. Daily screen styled to the approved v6-glass day and night mocks, with fictional demo data. Automatic Fort Wayne sunrise / sunset switching and a simple manual override. Month and New tabs may be placeholders. No full habit model, calendar, or setup flow.
+2. **Habits, logs, and streaks.** Persist habits and logs on device. One-tap done / undo and weed notes on Today. Compute streaks, stages, XP, and the wilting "never miss twice" state. Replace demo data with real local data.
 3. **Month garden.** Real calendar grid from logs, legend, today ring, previous / next month.
-4. **New habit setup.** Create good habits and weeds, identity line, categories, preview, save. Enough editing to change or archive a habit.
+4. **New habit setup.** Create good habits and weeds, identity line, built-in and custom categories, preview, save. Enough editing to change or archive a habit.
 5. **Polish for daily use.** Export / import backup, empty states, first-run so he can add his own habits, README for install and local run, icon and name for the home screen. Then stop and let him live with it.
 
 Each phase is its own issue and PR, with 390px screenshots. Do not merge from the agent.
@@ -199,7 +201,7 @@ None that block phase 1 or the v1 shape. Nice-to-tune later, not blockers: exact
 
 ## Out of scope
 
-- King Maker / My Fitness Tracker gym streaks, workout logging, or sync
+- King Maker / My Fitness Tracker fitness habits, gym streaks, workout logging, or sync
 - Finance Hub
 - Publishing the site live, buying domains, hosting, or paid services
 - Native iOS widgets

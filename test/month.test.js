@@ -24,12 +24,12 @@ test('the today ring uses the Fort Wayne date and only appears in its month', ()
 
 test('marks use stored completions and weed notes, and reflect Today taps and undo', () => {
   const marksToday = (state) => december(state).find((day) => day?.isToday).marks;
-  assert.deepEqual(marksToday(seeded), ['fitness', 'weed']);
+  assert.deepEqual(marksToday(seeded), ['weed']);
   const completed = changeLog(seeded, 'water', 'done', now, 'new-health-log');
-  assert.deepEqual(marksToday(completed), ['fitness', 'health', 'weed']);
-  const undone = changeLog(completed, 'walk', 'done', now, 'undo-fitness-log');
-  assert.deepEqual(marksToday(undone), ['health', 'weed']);
-  assert.deepEqual(marksToday(changeLog(undone, 'scroll', 'undo', now)), ['health']);
+  assert.deepEqual(marksToday(completed), ['health', 'weed']);
+  const undone = changeLog(completed, 'water', 'done', now, 'undo-health-log');
+  assert.deepEqual(marksToday(undone), ['weed']);
+  assert.deepEqual(marksToday(changeLog(undone, 'scroll', 'undo', now)), []);
 });
 
 test('empty days have no marks and never pick up logs from other dates or months', () => {
@@ -42,7 +42,7 @@ test('previous and next months rebuild from their own logs, including across yea
   assert.equal(previous, '2026-11');
   const november = monthWeeks(previous, seeded, today).flat();
   assert.deepEqual(november.find((day) => day?.number === 29).marks,
-    ['fitness', 'health', 'learning', 'mindfulness', 'weed']);
+    ['health', 'learning', 'mindfulness', 'weed']);
   assert.equal(shiftMonth(previous, 1), '2026-12');
   const next = shiftMonth('2026-12', 1);
   assert.equal(next, '2027-01');
