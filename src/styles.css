@@ -6,6 +6,8 @@
   --glass: rgb(245 251 255 / 58%);
   --frost: rgb(251 255 255 / 20%);
   --glass-light: rgb(240 251 255 / 8%);
+  --glass-solid: #f5fbff;
+  --glass-contrast-rim: #566e7e;
   --rim: rgb(255 255 255 / 70%);
   --shadow: rgb(127 179 209 / 25%);
   --ink: #2c241c;
@@ -24,11 +26,14 @@
   --sky: #1a2340;
   --sky-glow: #111b34;
   --clouds: url('../assets/sky.svg#night');
-  --glass: rgb(232 241 250 / 42%);
-  --frost: rgb(232 241 250 / 27%);
+  --glass: rgb(232 241 250 / 48%);
+  --frost: rgb(232 241 250 / 37%);
   --glass-light: rgb(232 241 250 / 53%);
+  --glass-solid: #dbe7f2;
+  --glass-contrast-rim: #455670;
   --rim: rgb(255 255 255 / 55%);
   --shadow: rgb(14 21 40 / 35%);
+  --muted: #3e362e;
   --sky-ink: var(--cream);
 }
 
@@ -58,7 +63,7 @@ button:focus-visible { outline: 2px solid #408743; outline-offset: 2px; }
   gap: 9px;
   min-height: 48px;
   padding: 0 7px;
-  color: var(--sky-ink);
+  color: var(--ink);
 }
 
 .brand { flex: none; filter: drop-shadow(0 3px 3px #24502a45); }
@@ -101,11 +106,24 @@ h1 { font-size: clamp(20px, 7vw, 29px); line-height: 1; letter-spacing: -.022em;
 [data-theme='day'] .moon-shape, [data-theme='night'] .sun-shape { display: none; }
 
 .glass {
-  border: 1px solid var(--rim);
+  border: 1px solid var(--glass-rim, var(--rim));
   background: linear-gradient(110deg, var(--frost), var(--glass-light) 29%, var(--glass-light) 77%, var(--frost)), var(--glass);
-  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px) saturate(150%);
+  backdrop-filter: blur(8px) saturate(150%);
   box-shadow: inset 0 1px 3px #fff9, inset 1px -3px 9px #fff4,
     inset 0 7px 9px -7px #fff, 0 5px 10px var(--shadow);
+}
+
+.glass .glass {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.masthead.glass {
+  border: 0;
+  border-radius: 23px 26px 23px 25px;
+  outline: 1px solid var(--rim);
+  outline-offset: -1px;
 }
 
 .quote-card {
@@ -151,9 +169,13 @@ h1 { font-size: clamp(20px, 7vw, 29px); line-height: 1; letter-spacing: -.022em;
   text-shadow: 0 1px 2px #fff7;
 }
 .navigation [aria-current] {
+  --glass: rgb(38 89 48 / 91%);
+  --frost: rgb(84 150 90 / 38%);
+  --glass-light: rgb(68 128 77 / 20%);
+  --glass-rim: #b6e6a9b3;
+  --glass-solid: #285b32;
+  --glass-contrast-rim: #d4f3bf;
   color: var(--cream);
-  border-color: #388644;
-  background: linear-gradient(#66a75d, var(--leaf) 47%, #287534);
   box-shadow: inset 0 1px 3px #e1f5b5b8, inset 0 -2px 4px #19532280, 0 4px 7px #16482248;
   text-shadow: 0 1px 2px #184d28;
 }
@@ -570,10 +592,6 @@ h2 { color: var(--sky-ink); font-size: 22px; line-height: 1.05; letter-spacing: 
   margin: auto;
   padding: 16px;
   color: var(--ink);
-  background: linear-gradient(150deg, #f5fbffed, #d9eaf4ed);
-}
-[data-theme='night'] .category-dialog {
-  background: linear-gradient(150deg, #e8f1faed, #b5c8dded);
 }
 .category-dialog::backdrop { background: #19243e66; }
 #category-form { display: grid; gap: 10px; }
@@ -619,3 +637,30 @@ h2 { color: var(--sky-ink); font-size: 22px; line-height: 1.05; letter-spacing: 
 .sync-error { margin: 0; font-size: 13px; font-weight: 650; }
 #sync-status { margin: 8px 0 4px; font-size: 14px; font-weight: 650; }
 .sync-privacy { margin: 0; font-size: 13px; }
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass { background: var(--glass-solid); }
+}
+
+@media (prefers-contrast: more) {
+  .glass {
+    background: var(--glass-solid);
+    border-color: var(--glass-contrast-rim);
+  }
+  .masthead.glass { outline-color: var(--glass-contrast-rim); }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass {
+    background: var(--glass-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glass {
+    transition: none;
+    animation: none;
+  }
+}
